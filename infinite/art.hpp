@@ -235,6 +235,20 @@ struct Draw {
             Pen pen(rgb(0xeafff2,220),std::max(1.f,s*.038f));g.DrawPolygon(&pen,f.p,4);
         }
     }
+    void gem(const cpe::Gem &gem,float x,float y,float angle,int alpha=255){
+        float r=gem.radius*40-1;
+        if(!gem.sides){
+            disk(x,y,r,ink,alpha);disk(x,y,r-2,gem.rgb,alpha);
+        }else{
+            for(int j=0;j<gem.sides;j++){
+                float a=angle+j*2*pi/gem.sides,b=a+2*pi/gem.sides;
+                P v{x+r*std::cos(a),y+r*std::sin(a)},w{x+r*std::cos(b),y+r*std::sin(b)};
+                poly({{x,y},v,w},tint(gem.rgb,j%2?ink:paper,.15f),alpha);
+                line(v.X,v.Y,w.X,w.Y,2,ink,alpha);
+            }
+        }
+        star(x,y,r*.38f,paper,alpha);
+    }
     void piece(cpe::Kind k,int tintId,float x,float y,float angle,int alpha=255,float scale=1){
         if(k==cpe::Eraser)return;
         auto saved=g.Save();g.TranslateTransform(x,y);g.RotateTransform(angle*57.29578f);

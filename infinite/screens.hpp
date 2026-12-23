@@ -7,18 +7,28 @@ void Game::button(Draw &d,Action a,float x,float y,float w,float h,const wstring
     d.box(x,y,w,h,12,hover?tint(c,c==deep?0x559493:teal,.14f):c,255,hover?teal:0,2);
     d.label(s,x+w*.5f,y+(h-size*1.37f)*.5f-1,size,fg,true,1);
 }
+inline void fade(Draw &d,Bitmap &image,float amount){
+    ColorMatrix matrix{};
+    for(int i=0;i<5;i++)matrix.m[i][i]=i==3?amount:1;
+    ImageAttributes attr;attr.SetColorMatrix(&matrix);
+    d.g.DrawImage(&image,Rect(0,0,1280,720),0,0,1280,720,UnitPixel,&attr);
+}
 void Game::artboard(Draw &d,int which){
     if(background!=which){
+        previous=std::move(scenery);changedAt=clock;
         scenery=std::make_unique<Bitmap>(1280,720,PixelFormat32bppPARGB);
         Draw scene(*scenery);scene.landscape(which==3,which%3);background=which;
     }
-    d.g.DrawImage(scenery.get(),0,0);
+    if(previous&&background<3&&!calm&&clock-changedAt<.8){
+        d.g.DrawImage(previous.get(),0,0);
+        fade(d,*scenery,ease(float(clock-changedAt)/.8f));
+    }else{previous.reset();d.g.DrawImage(scenery.get(),0,0);}
 }
 void Game::cinematic(Draw &d,float t){
     d.grad(0,0,1280,720,0x080e24,0x3c2269);
     float fracture=ease((t-2.3f)/2.8f),opening=ease((t-3.2f)/3);
-    for(int i=0;i<380;i++){
-        float a=i*2.398f,r=std::fmod(31.f*i+45*t*opening,780.f);
+    for(int i=0;i<(calm?110:380);i++){
+        float a=i*2.398f,r=std::fmod(31.f*i+(calm?5:45)*t*opening,780.f);
         float X=640+std::sin(a)*r,Y=336+std::cos(a)*r*.73f;
         d.line(X,Y,X+std::sin(a)*(1+opening*r*.028f),Y+std::cos(a)*(1+opening*r*.022f),.6f+i%3*.4f,
                i%2?0xadeaff:0xf8c6ef,80+i%175);
@@ -35,7 +45,7 @@ void Game::cinematic(Draw &d,float t){
             }
         }
     }
-    d.portal(640,336,202*opening,t*1.6f,true);
+    d.portal(640,336,202*opening,t*(calm?.25f:1.6f),true);
     if(t<6.3f)d.crystal(640,326+8*std::sin(t*2),58-22*opening,t,fracture*(2.3f+10*opening)+ease((t-5)/1.3f)*70);
     if(opening>.3f){
         float k=ease((opening-.3f)/.7f);
@@ -45,7 +55,6 @@ void Game::cinematic(Draw &d,float t){
             float a=j*pi/3+t;d.shard(640+std::cos(a)*117,334+std::sin(a)*100,k*20,a*57,paint[j]);
         }
     }
-    if(t>9.25f){float a=ease((t-9.25f)/1.75f);d.disk(640,336,900*a,0xcdfff3,int(a*255));}
     d.rect(0,0,1280,57,0x070e1b);d.rect(0,635,1280,85,0x070e1b);
     d.label(L"THE CUBE   /   PROLOGUE",45,19,14,0xb6d2e5);
     d.label(t<2.4f?L"THE CUBE BETA":t<4.9f?L"FRACTURE":t<8.6f?L"CATASTROPHIC RIFT":L"THE CUBE INFINITE",
@@ -57,13 +66,13 @@ void Game::cinematic(Draw &d,float t){
 }
 void Game::home(Draw &d,float t){
     artboard(d,3);
-    d.petals(t);
+    if(!calm)d.petals(t);
     d.logo(61,51,18);
     d.label(L"THE CUBE BETA",94,32,18,ink,true);
-    d.label(L"7.0.0-nightly.1",94,55,14,teal);
+    d.label(L"7.0.0-nightly.2",94,55,14,teal);
     button(d,Login,1004,29,235,45,github.user.empty()?L"GitHub account":L"@"+account::wide(github.user.substr(0,18)),paper,ink,16);
     d.box(79,138,201,33,16,teal);
-    d.label(L"SPRING UPDATE    /    01",180,145,14,paper,true,1);
+    d.label(L"SPRING UPDATE    /    02",180,145,14,paper,true,1);
     d.label(L"THE CUBE",72,174,75,ink,true,0,255,true);
     d.label(L"INFINITE",68,242,112,ink,true,0,255,true);
     d.label(L"Bloomfield Valley",81,396,25,teal);
@@ -81,11 +90,12 @@ void Game::home(Draw &d,float t){
     button(d,Infinity,82,569,267,41,world.state.infinite?L"\u221e   Infinite physics    ON":L"\u221e   Infinite physics    OFF",
            world.state.infinite?teal:paper,world.state.infinite?paper:ink,16);
     button(d,Restore,361,569,142,41,L"Load save",paper,ink,16);
+    button(d,Multi,518,491,184,62,L"Multiplayer",teal,paper,20);
     d.rect(0,648,1280,72,deep,240);
-    button(d,Movie,32,663,225,40,L"Replay Catastrophic Rift",0x254452,paper,15);
-    button(d,Info,267,663,130,40,L"Controls",0x254452,paper,15);
-    button(d,Mute,407,663,119,40,sound.muted?L"Sound off":L"Sound on",0x254452,paper,15);
-    d.label(world.state.infinite?L"CPE Infinite 1.0-nightly":L"CPE 3.0",825,672,16,green,true,2);
+    button(d,Movie,32,663,194,40,L"Replay the rift",0x254452,paper,15);
+    button(d,Info,236,663,154,40,L"Controls",0x254452,paper,15);
+    button(d,Options,400,663,185,40,L"Settings",0x254452,paper,15);
+    button(d,Mods,595,663,244,40,L"Add-ons",0x254452,paper,15);
     button(d,EditConfig,849,663,250,40,!loader.intact?L"Package changed":loader.invalid?L"Invalid CPE profile":
         loader.custom?L"CPELoader 3.0   /   Custom":L"CPELoader 3.0   /   Locked",0x254452,paper,15);
     button(d,Quit,1110,663,135,40,L"Exit",0x254452,paper,15);
@@ -93,18 +103,19 @@ void Game::home(Draw &d,float t){
 void Game::sandbox(Draw &d,float t){
     auto &s=world.state;
     int biome=int(std::fmod(std::abs(std::floor(s.camera/64)),3.));
-    artboard(d,biome);
-    d.petals(t,float(std::fmod(s.camera*8,1400.)));
+    artboard(d,calm?0:biome);
+    if(!calm)d.petals(t,float(std::fmod(s.camera*8,1400.)));
     if(s.infinite){
         double sector=std::floor(s.camera/32);
         for(int k=-1;k<2;k++){
             float x=640+float((sector*32+16+k*32-s.camera)*40.);
             if(x<-220||x>1500)continue;
             bool open=world.vortex>0 && std::abs(world.vaultX-(sector*32+16+k*32))<.1;
-            d.portal(x,305,open?121:78,open?t*4:t,open);
-            if(open)for(int i=0;i<32;i++){
+            float energy=open?ease(std::min(world.vortex,3-world.vortex)*2):0;
+            d.portal(x,305,78+(calm?15:43)*energy,calm?t*.22f:t,false);
+            if(open&&!calm)for(int i=0;i<32;i++){
                 float a=i*.3927f+t*3,rr=136.f+32.f*std::sin(i+t*2);
-                d.star(x+rr*std::sin(a),305+rr*std::cos(a),5+i%7,0xffffff);
+                d.star(x+rr*std::sin(a),305+rr*std::cos(a),5+i%7,0xffffff,int(energy*160));
             }
             d.shard(x,303+8*std::sin(t*2),48,3*std::sin(t),paint[(int(std::fmod(std::abs(sector+k),6.)))]);
             d.disk(x,586,64,teal,55,.06f);
@@ -120,16 +131,28 @@ void Game::sandbox(Draw &d,float t){
         if(std::abs(p.x-s.camera)>18)continue;
         float x=640+float(p.x-s.camera)*40;
         if(!cpe::shapes[p.kind].fixed)d.disk(x,620,21,ink,60,.18f);
-        d.piece(p.kind,p.tint,x,p.y*40,p.angle);
-        if(id==world.follow||id==world.heldId)d.ring(x,p.y*40,32,2,paper);
+        if(p.gem.sides>=0)d.gem(p.gem,x,p.y*40,p.angle);
+        else d.piece(p.kind,p.tint,x,p.y*40,p.angle);
+        if(id==world.follow||id==world.hand.id||id==world.second.id)d.ring(x,p.y*40,32,2,paper);
     }
-    for(auto &p:world.sparks)d.star(640+float(p.x-s.camera)*40,p.y*40,3+p.life*5,paint[p.tint],int(255*std::min(1.f,p.life*2)));
+    if(!calm)for(auto &p:world.sparks)d.star(640+float(p.x-s.camera)*40,p.y*40,3+p.life*5,paint[p.tint],int(255*std::min(1.f,p.life*2)));
     if(build&&my>=74&&my<620&&selection!=cpe::Eraser){
-        d.piece(Kind(selection),color,640+float(std::round(wx()*2)*.5-s.camera)*40,std::round(my/20)*20,
+        if(jewel&&shape())d.gem(*shape(),640+float(std::round(wx()*2)*.5-s.camera)*40,std::round(my/20)*20,rotation*pi/8,140);
+        else d.piece(Kind(selection),color,640+float(std::round(wx()*2)*.5-s.camera)*40,std::round(my/20)*20,
                 rotation*pi/8+(selection==cpe::Ramp?-.392699f:0),140);
     }
+    if(role&&peerHere){
+        d.ring(peerX,peerY,10,3,deep);d.ring(peerX,peerY,8,3,green);
+        float tx=std::min(peerX+12,1182.f);
+        d.box(tx,peerY,76,26,8,deep);d.label(role==1?L"Guest":L"Host",tx+38,peerY+3,14,green,true,1);
+    }
+    if(auto p=current()){
+        if(shape())button(d,Jewel,300,93,203,39,L"8   "+account::wide(p->items[item].name.substr(0,18)),jewel?green:deep,jewel?ink:paper,14);
+        if(!build&&role!=2&&event<p->events.size())
+            button(d,Weather,535,147,210,36,world.remaining>0?L"Event running":L"T   "+account::wide(p->events[event].name.substr(0,18)),teal,paper,14);
+    }
     d.box(18,15,1244,55,16,deep,247);
-    button(d,Menu,27,23,92,38,L"Home",0x284959,paper,15);
+    button(d,Menu,27,23,92,38,role?L"Leave":L"Home",0x284959,paper,15);
     button(d,Mode,129,23,120,38,build?L"Build   B":L"Play   B",green,ink,16);
     button(d,Run,259,23,131,38,build||paused?L"Run   Space":L"Pause   Space",paper,ink,15);
     button(d,Infinity,400,23,164,38,s.infinite?L"\u221e  Infinite on   I":L"Infinite off   I",s.infinite?green:0x284959,s.infinite?ink:paper,15);
@@ -141,7 +164,7 @@ void Game::sandbox(Draw &d,float t){
     button(d,Info,1115,23,138,38,L"Controls   H",0x284959,paper,15);
     const wchar_t *districts[]={L"Bloomfield Valley",L"Apricot Ridge",L"Violet Basin"};
     d.box(26,86,256,59,12,paper,226);
-    d.label(districts[biome],42,93,17);
+    d.label(role==1?L"LAN   /   Hosting":role==2?L"LAN   /   Guest":districts[biome],42,93,17);
     d.label((s.infinite?L"X "+to_wstring((long long)std::round(s.camera-16))+L" m":L"CPE 3.0")+L"    /    "+to_wstring(s.pieces.size())+L" parts",42,118,14,teal);
     if(s.infinite&&!build&&!paused)
         button(d,Vault,522,91,236,43,world.vortex>0?L"Rift active":L"Crystal vortex    V",world.vortex>0?green:deep,world.vortex>0?ink:paper,16);
@@ -152,7 +175,7 @@ void Game::sandbox(Draw &d,float t){
     const wchar_t *names[]={L"Cube",L"Orb",L"Beam",L"Platform",L"Ramp",L"Spring",L"Eraser"};
     for(int i=0;i<7;i++){
         float x=29+142*i; Hit hit{Action(Tool+i),x,644,134,56};targets.push_back(hit);
-        bool chosen=selection==i;
+        bool chosen=!jewel&&selection==i;
         d.box(x,644,134,56,11,chosen?green:hit.contains(mx,my)?0x426375:0x274755);
         if(i<6)d.piece(Kind(i),color,x+29,672,i==4?-.39f:0,255,i<2?.69f:i==5?.46f:.32f);
         else{d.line(x+19,665,x+37,680,4,0xff8793);d.line(x+37,665,x+19,680,4,0xff8793);}
@@ -169,7 +192,7 @@ void Game::panel(Draw &d){
     d.rect(0,0,1280,720,0x071727,160);
     d.box(277,81,726,568,28,ink,80);d.box(277,73,726,568,28,paper);
     d.logo(333,131,21);
-    const wchar_t *title=page==Pause?L"Workshop paused":page==Help?L"How to play":page==Account?L"GitHub account":
+    const wchar_t *title=page==Settings?L"Settings":page==Packs?L"Add-ons":page==Lobby?L"Multiplayer":page==Pause?L"Workshop paused":page==Help?L"How to play":page==Account?L"GitHub account":
                       page==Clear?L"Clear this world?":page==Custom?L"CPELoader 3.0":L"Open saved workshop?";
     d.label(title,374,101,37,ink,true,0,255,true);
     d.line(327,177,953,177,1,0xbad4cd);
@@ -178,7 +201,34 @@ void Game::panel(Draw &d){
     };
     auto action=[&](Action a,float y,const wstring &s,C c=deep){button(d,a,329,y,622,51,s,c,c==deep?paper:ink,18);};
     auto exit=[&](){action(GoBack,552,L"Back    Esc",0xdfeee5);};
-    if(page==Help){
+    if(page==Settings){
+        action(Mute,199,sound.muted?L"Sound    /    Off":L"Sound    /    On");
+        action(Display,262,full?L"Display    /    Full screen    F11":L"Display    /    Windowed    F11");
+        action(Limit,325,slow?L"Frame limit    /    30 fps":L"Frame limit    /    60 fps");
+        action(Calm,388,calm?L"Reduced effects    /    On":L"Reduced effects    /    Off",calm?green:deep);
+        action(Infinity,451,world.state.infinite?L"Infinite physics    /    On":L"Infinite physics    /    Off");
+        exit();
+    }else if(page==Packs){
+        action(TogglePack,195,enabled?L"Add-ons    /    On":L"Add-ons    /    Off",enabled?green:deep);
+        auto p=current();
+        action(NextPack,257,L"Pack    /    "+(p?account::wide(p->name):wstring(L"Select a pack"))+L"    >");
+        if(p&&!p->items.empty())action(NextItem,319,L"8    /    "+account::wide(p->items[item].name)+L"    >");
+        if(p&&!p->events.empty())action(NextEvent,381,L"T    /    "+account::wide(p->events[event].name)+L"    >");
+        row(446,to_wstring(library.packs.size())+L" loaded    /    "+to_wstring(library.skipped)+L" skipped",L"8 selects a part. T starts an event.");
+        button(d,Folder,329,483,305,49,L"Open add-ons folder");
+        button(d,Reload,646,483,305,49,L"Reload packs");
+        exit();
+    }else if(page==Lobby){
+        d.label(L"Two players on the same private network",328,200,23);
+        d.label(L"The host shares this workshop and controls travel, time and saves.",328,243,17,teal,false);
+        if(!waiting)action(Host,284,L"Host an Infinite workshop",green);
+        d.label(waiting?L"Room code":L"Enter the host's room code    /    Ctrl+V to paste",330,357,17,teal);
+        d.box(329,387,622,54,12,0xdfeee5);
+        d.label(code.empty()?L"Address : port : PIN":account::wide(code),640,398,21,ink,true,1);
+        if(!waiting)action(Join,457,L"Join workshop    /    Enter");
+        d.label(account::wide(status),640,519,16,teal,false,1);
+        if(waiting)action(Leave,552,L"Cancel    Esc");else exit();
+    }else if(page==Help){
         row(196,L"Click    /    Drag",L"Drop a part or throw an existing one");
         row(231,L"B    /    Space",L"Build on a grid or run the simulation");
         row(266,L"1 – 7    /    R    /    C",L"Choose a part, rotate it or change color");
@@ -191,9 +241,15 @@ void Game::panel(Draw &d){
         d.label(L"In Infinite, press V for a vortex or drag with the middle button to travel.",328,516,15,teal,false);
         exit();
     }else if(page==Pause){
-        action(Continue,207,L"Back to the workshop",green);action(Save,274,L"Save workshop");
-        action(Restart,341,L"Clear all parts");action(Info,408,L"Controls");
-        action(Menu,475,L"Main menu");d.label(L"The workshop stays open while you visit the menu.",640,564,16,teal,false,1);
+        action(Continue,207,L"Back to the workshop",green);
+        if(!role){
+            button(d,Save,329,274,305,51,L"Save workshop");button(d,Restart,646,274,305,51,L"Clear all parts");
+            button(d,Options,329,341,305,51,L"Settings");button(d,Mods,646,341,305,51,L"Add-ons");
+        }else{
+            if(role==1)action(Save,274,L"Save shared workshop");
+            d.label(L"The host controls travel, time, add-ons and saves.",640,350,17,teal,false,1);
+        }
+        action(Info,408,L"Controls");action(Menu,475,role?L"Leave room":L"Main menu");
     }else if(page==Account){
         auto &a=github;
         d.label(a.user.empty()?L"Guest player":L"@"+account::wide(a.user),328,198,a.user.size()>28?19:25,ink);
@@ -239,8 +295,19 @@ void Game::panel(Draw &d){
 }
 void Game::render(Draw &d){
     targets.clear();
-    if(page==Intro){cinematic(d,float(clock-start));return;}
-    bool inGame=page==Play||page==Pause||((page==Help||page==Load||page==Clear)&&(back==Play||back==Pause));
+    if(page==Intro){
+        float t=float(clock-start);
+        cinematic(d,t);
+        if(t>9){
+            Bitmap next(1280,720,PixelFormat32bppPARGB);
+            auto hits=targets;
+            {Draw blend(next);home(blend,float(clock));}
+            targets=std::move(hits);
+            fade(d,next,ease((t-9)/2));
+        }
+        return;
+    }
+    bool inGame=page==Play||page==Pause||((page==Help||page==Load||page==Clear||page==Settings||page==Packs)&&(back==Play||back==Pause));
     if(inGame)sandbox(d,float(clock));else home(d,float(clock));
     if(page!=Play&&page!=Home){targets.clear();panel(d);}
     if(clock<noticeEnd){
