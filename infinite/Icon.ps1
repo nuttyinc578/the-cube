@@ -18,6 +18,7 @@ Paint-Facet '#ffffff' @(37,61,40,75,51,81,40,82,37,94,33,80,22,74,33,73)
 $g.Dispose()
 $png = [IO.MemoryStream]::new()
 $bitmap.Save($png,[Drawing.Imaging.ImageFormat]::Png)
+[IO.File]::WriteAllBytes((Join-Path $PSScriptRoot '../build/spring.png'),$png.ToArray())
 $bitmap.Dispose()
 $out = [IO.BinaryWriter]::new([IO.File]::Create((Join-Path $PSScriptRoot '../build/spring.ico')))
 try {

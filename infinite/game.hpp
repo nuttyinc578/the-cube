@@ -1,16 +1,18 @@
 #pragma once
 #include "art.hpp"
 #include "account.hpp"
+#include "addons.hpp"
 #include <deque>
 #include <mmsystem.h>
 
 namespace game {
 using namespace art;
 using cpe::Kind;
-enum Page { Intro, Home, Play, Pause, Help, Account, Clear, Load, Custom };
+enum Page { Intro, Home, Play, Pause, Help, Account, Clear, Load, Custom, Settings, Packs, Lobby };
 enum Action { Skip=1, Start, Construct, Movie, Login, Info, Quit, Infinity, GoBack, Connect, Cancel,
               Remember, Open, SignOut, Switch, VerifyAgain, Continue, Menu, Restart, Save, Restore, Mute,
-              Mode, Run, Undo, Redo, Center, Gravity, Confirm, EditConfig, Vault, Tool=100, ColorPick=200 };
+              Mode, Run, Undo, Redo, Center, Gravity, Confirm, EditConfig, Vault, Options, Mods, Multi, Host, Join, Leave, Display, Calm, Limit,
+              TogglePack, NextPack, NextItem, NextEvent, Reload, Folder, Jewel, Weather, Tool=100, ColorPick=200 };
 struct Hit{
     Action action;
     float x,y,w,h;
@@ -54,8 +56,36 @@ struct Game {
     fs::path dir;
     account::Session github;
     Tone sound;
-    std::unique_ptr<Bitmap> scenery;
+    std::unique_ptr<Bitmap> scenery,previous;
+    double changedAt=0;
     int background=-1;
+    bool calm=true,full=false,slow=false,enabled=true,jewel=false;
+    fs::path root;
+    addons::Library library;
+    addons::Pack shared;
+    size_t pack=0,item=0,event=0;
+    int role=0,request=0;
+    bool waiting=false,peerHere=false;
+    float peerX=0,peerY=0;
+    std::string code,status,output;
+    json pending=json::array();
+    cpe::State solo;
+    bool wasReady=false;
+    size_t soloItem=0,soloEvent=0;
+    double guestX=-1e14;
+    float guestY=-1;
+    addons::Pack* current(){
+        if(role==2)return shared.name.empty()?nullptr:&shared;
+        return !enabled||pack>=library.packs.size()?nullptr:&library.packs[pack];
+    }
+    const cpe::Gem* shape(){
+        auto p=current();
+        return p&&item<p->items.size()?&p->items[item].gem:nullptr;
+    }
+    void reload(){
+        library.reload(root,dir);
+        item=event=pack=0;jewel=false;
+    }
     Page page=Intro,back=Home;
     bool quit=false,build=false,paused=false,ready=false,paintDown=false,panDown=false;
     bool left=false,right=false,shift=false,savedIntro=false;
@@ -65,7 +95,8 @@ struct Game {
     std::wstring notice;
     std::deque<cpe::State> undo,redo;
     std::vector<Hit> targets;
-    Game(fs::path install,fs::path folder,bool test=false):loader(install,folder),dir(folder){
+    Game(fs::path install,fs::path folder,bool test=false):loader(install,folder),dir(folder),root(install){
+        reload();
         sound.testing=test;world.springSpeed=loader.cfg.spring;
         bool inf=loader.cfg.infinite;
         if(!test){
@@ -73,6 +104,14 @@ struct Game {
                 auto prefs=loader::read(dir/"settings.json",4096);
                 savedIntro=prefs.value("intro",false);
                 sound.muted=prefs.value("muted",false);
+                calm=prefs.value("calm",true);full=prefs.value("full",false);slow=prefs.value("slow",false);
+                enabled=prefs.value("enabled",true);
+                for(size_t i=0;i<library.packs.size();i++)if(library.packs[i].name==prefs.value("pack",""))pack=i;
+                if(!library.packs.empty()){
+                    auto &p=library.packs[pack];
+                    item=prefs.value("item",0u)%std::max(size_t(1),p.items.size());
+                    event=prefs.value("event",0u)%std::max(size_t(1),p.events.size());
+                }
                 if(!loader.custom)inf=prefs.value("infinite",inf);
             }catch(...){}
             if(loader.intact)github.start(true);
@@ -84,11 +123,13 @@ struct Game {
     void message(wstring s){notice=std::move(s);noticeEnd=clock+2.6;}
     void prefs(){
         if(sound.testing)return;
-        try{loader::write(dir/"settings.json",{{"intro",savedIntro},{"muted",sound.muted},{"infinite",world.state.infinite}});}
+        try{loader::write(dir/"settings.json",{{"intro",savedIntro},{"muted",sound.muted},{"infinite",role?solo.infinite:world.state.infinite},
+            {"calm",calm},{"full",full},{"slow",slow},{"enabled",enabled},{"item",role==2?soloItem:item},{"event",role==2?soloEvent:event},
+            {"pack",pack<library.packs.size()?library.packs[pack].name:""}});}
         catch(...){message(L"Could not save preferences");}
     }
-    void release(){world.release();paintDown=panDown=false;left=right=shift=false;prevCellX=-1e14;}
-    void change(Page next){release();page=next;targets.clear();accum=0;}
+    void release(){up();paintDown=panDown=false;left=right=shift=false;prevCellX=-1e14;}
+    void change(Page next){release();world.second={};page=next;targets.clear();accum=0;}
     void finishIntro(){sound.stop();savedIntro=true;change(Home);prefs();}
     void snapshot(){
         if(undo.size()==32)undo.pop_front();
@@ -98,6 +139,7 @@ struct Game {
         auto &from=forward?redo:undo,&to=forward?undo:redo;
         if(from.empty()){message(forward?L"Nothing to redo":L"Nothing to undo");return;}
         release();to.push_back(world.state);world.reset(std::move(from.back()));from.pop_back();
+        if(role==1)world.mode(true);
         message(forward?L"Redone":L"Undone");
     }
     void save(){
@@ -130,6 +172,7 @@ struct Game {
         }
         Kind kind=Kind(selection);
         auto s=cpe::shapes[kind];
+        if(jewel&&shape())s.w=s.h=shape()->radius*2;
         if(!build&&s.fixed){message(L"Press B to place fixed parts");return;}
         double x=build?std::round(wx()*2)/2:wx();
         float y=build?std::round(wy()*2)/2:wy();
@@ -139,7 +182,7 @@ struct Game {
         if(first||prevCellX==-1e14)snapshot();
         prevCellX=x;prevCellY=y;
         float a=(kind==cpe::Ramp?-.392699f:0)+rotation*pi/8;
-        int made=world.add({kind,x,y,a,0,0,0,color});
+        int made=world.add({kind,x,y,a,0,0,0,color,jewel&&shape()?*shape():cpe::Gem{}});
         if(!made){message(L"Workshop full. Erase some pieces.");return;}
         focus=made;world.burst(x,y,color,5);
         if(first)sound.play(510+color*39);
@@ -148,10 +191,14 @@ struct Game {
         mx=x;my=y;
         if(button==0)for(auto h:targets)if(h.contains(x,y)){act(h.action);return;}
         if(page!=Play||my>=620||my<74)return;
+        if(role==2){
+            if(button==2)return;
+            paintDown=true;sendEdit(button);return;
+        }
         if(button==2){panDown=true;prevPan=mx;world.follow=0;return;}
         int id=world.at(wx(),wy());
         if(button==1){place(true,true);return;}
-        if(!build&&id){
+        if(!build&&id&&selection!=cpe::Eraser){
             focus=id;
             if(!paused)world.grab(id,wx(),wy());
             return;
@@ -161,20 +208,76 @@ struct Game {
     void move(float x,float y){
         mx=x;my=y;
         if(page!=Play)return;
+        if(role==2){if(paintDown)sendEdit(3);return;}
         if(panDown){world.pan(world.state.camera+(prevPan-mx)/40);prevPan=mx;}
         else if(paintDown)place(false,false);
-        else if(world.heldId)world.drag(wx(),wy());
+        else if(world.hand.id)world.drag(wx(),wy());
     }
-    void up(){world.release();paintDown=panDown=false;prevCellX=-1e14;}
+    void up(){
+        if(role==2&&paintDown)sendEdit(4);
+        world.release();paintDown=panDown=false;prevCellX=-1e14;}
+    void weather(){
+        auto p=current();
+        if(!p||event>=p->events.size())return;
+        if(build||paused){message(L"Press Space to run first");return;}
+        auto &v=p->events[event];
+        if(world.remaining>0){message(L"An event is already running");return;}
+        snapshot();world.remaining=v.duration;world.wind=v.wind;world.scale=v.gravity;
+        for(int i=0;i<v.count;i++)world.add({cpe::Cube,world.state.camera+(i%10-4.5)*2.8,
+            2.f+(i/10)*3,0,0,0,0,i%6,shape()?*shape():cpe::Gem{}});
+        message(account::wide(v.name));
+    }
+    void sendEdit(int button);
+    void connect(int side);
+    void disconnect();
+    std::string transmit();
+    void receive(const std::string &data);
     void act(Action a){
+        if(role&&a==Menu){request=3;return;}
+        if(role&&(a==Infinity||a==Restore||a==Restart||a==Mods||a==Options||a==EditConfig)){
+            message(L"Leave multiplayer to change the workshop setup");return;
+        }
+        if(role==2&&(a==Mode||a==Run||a==Gravity||a==Undo||a==Redo||a==Center||a==Vault||a==Save||a==Weather)){
+            message(L"The host controls the simulation and saves");return;
+        }
+        if(a==Jewel){
+            if(shape()){selection=0;jewel=true;rotation=0;}
+            return;
+        }
         if(a>=ColorPick){color=int(a)-ColorPick;return;}
         if(a>=Tool){
-            selection=int(a)-Tool;
-            if(selection>=cpe::Deck&&!build){build=true;world.release();world.follow=0;}
+            jewel=false;selection=int(a)-Tool;
+            if(role!=2&&selection>=cpe::Deck&&!build){build=true;world.release();world.follow=0;}
             rotation=0;return;
         }
         if(a!=Movie&&a!=Skip&&a!=Mute)sound.play(630);
         switch(a){
+        case Multi:back=page;code.clear();status.clear();change(Lobby);break;
+        case Host:case Join:if(!waiting)request=a==Host?1:2;break;
+        case Leave:request=3;break;
+        case Options:back=page;change(Settings);break;
+        case Mods:back=page;change(Packs);break;
+        case Display:full=!full;prefs();break;
+        case Calm:calm=!calm;prefs();break;
+        case Limit:slow=!slow;prefs();break;
+        case TogglePack:enabled=!enabled;jewel=false;prefs();break;
+        case NextPack:
+            if(!library.packs.empty())pack=(pack+1)%library.packs.size();
+            item=event=0;jewel=false;enabled=true;prefs();break;
+        case NextItem:
+            if(auto p=current();p&&!p->items.empty())item=(item+1)%p->items.size();
+            prefs();break;
+        case NextEvent:
+            if(auto p=current();p&&!p->events.empty())event=(event+1)%p->events.size();
+            prefs();break;
+        case Reload:reload();prefs();message(L"Add-ons refreshed");break;
+        case Folder:
+            try{
+                auto path=dir/"addons";fs::create_directories(path);
+                if(!sound.testing&&!loader::linked(path))ShellExecuteW(nullptr,L"open",path.c_str(),nullptr,nullptr,SW_SHOWNORMAL);
+            }catch(...){message(L"Could not open the add-ons folder");}
+            break;
+        case Weather:weather();break;
         case Skip:finishIntro();break;
         case Start:case Construct:
             ready=true;build=a==Construct;paused=false;
@@ -184,7 +287,7 @@ struct Game {
         case Quit:quit=true;break;
         case Info:back=page;change(Help);break;
         case Login:back=page;change(Account);break;
-        case GoBack:if(page==Account&&github.task)github.cancel();change(back);break;
+        case GoBack:if(page==Lobby&&waiting){request=3;break;}if(page==Account&&github.task)github.cancel();change(back);break;
         case Connect:if(loader.intact&&!github.task&&!github.saved)github.start();break;
         case VerifyAgain:if(loader.intact&&!github.task)github.start(true);break;
         case Remember:if(!github.task)github.remember=!github.remember;break;
@@ -218,10 +321,10 @@ struct Game {
         case Infinity:
             release();world.mode(!world.state.infinite);prefs();
             message(world.state.infinite?L"CPE Infinite enabled   /   A and D to explore":L"Home arena   /   Distant parts kept");break;
-        case Mode:build=!build;up();world.follow=0;
+        case Mode:world.second={};build=!build;up();world.follow=0;
             if(!build){paused=false;if(selection>=cpe::Deck)selection=0;}
             break;
-        case Run:up();if(build){build=false;paused=false;if(selection>=cpe::Deck)selection=0;}else paused=!paused;break;
+        case Run:world.second={};up();if(build){build=false;paused=false;if(selection>=cpe::Deck)selection=0;}else paused=!paused;break;
         case Undo:history(false);break;
         case Redo:history(true);break;
         case Center:world.follow=0;world.pan(16);break;
@@ -231,6 +334,8 @@ struct Game {
     }
     void key(int k,bool ctrl=false){
         if(page==Intro){if(k==VK_ESCAPE||k==VK_RETURN||k==VK_SPACE)act(Skip);return;}
+        if(k==VK_F11){act(Display);return;}
+        if(page==Lobby&&k==VK_RETURN){act(Join);return;}
         if(k=='M'){act(Mute);return;}
         if(k==VK_ESCAPE){
             if(page==Play)change(Pause);
@@ -241,6 +346,9 @@ struct Game {
         if(page==Home){
             if(k==VK_RETURN)act(Start);
             if(k=='B')act(Construct);
+            if(k=='P')act(Multi);
+            if(k=='S')act(Options);
+            if(k=='A')act(Mods);
             if(k=='I')act(Infinity);
             if(k=='G')act(Login);
             if(k=='H')act(Info);
@@ -250,6 +358,8 @@ struct Game {
         if(page!=Play)return;
         if(ctrl){if(k=='S')act(Save);if(k=='L')act(Restore);if(k=='Z')act(Undo);if(k=='Y')act(Redo);return;}
         if(k>='1'&&k<='7'){act(Action(Tool+k-'1'));return;}
+        if(k=='8')act(Jewel);
+        if(k=='T')act(Weather);
         if(k=='B')act(Mode);
         if(k==VK_SPACE)act(Run);
         if(k=='I')act(Infinity);
@@ -257,6 +367,7 @@ struct Game {
         if(k=='G')act(Gravity);
         if(k=='R')rotation=(rotation+1)%16;
         if(k=='C')color=(color+1)%6;
+        if(role==2){if(k=='H'||k==VK_F1)act(Info);return;}
         if(k=='A'||k==VK_LEFT)left=true;
         if(k=='D'||k==VK_RIGHT)right=true;
         if(k==VK_SHIFT)shift=true;
@@ -279,11 +390,12 @@ struct Game {
         clock+=dt;github.update();
         if(page==Intro&&clock-start>=11)finishIntro();
         if(page!=Play)return;
+        if(role==2)return;
         if(right!=left){
             world.follow=0;
             if(world.state.infinite)world.pan(world.state.camera+(right?1:-1)*dt*(shift?46:13));
             else message(L"Press I to travel beyond the arena");
-            if(world.heldId)world.drag(wx(),wy());
+            if(world.hand.id)world.drag(wx(),wy());
         }
         if(build||paused)return;
         accum+=std::min(dt,.08);
