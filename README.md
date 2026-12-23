@@ -1,3 +1,28 @@
+# The Cube Infinite · 7.0.0-nightly.1
+
+This is the **Spring Update** preview branch. [Download the Windows prerelease](https://github.com/nuttyinc578/the-cube/releases/tag/7.0.0-nightly.1) or read the [controls and release notes](infinite/NIGHTLY_7.0.0.md).
+
+The new Windows game lives in [infinite/](infinite/). All gameplay, rendering, sound, sign-in and loader code for 7.0.0 is native C++17. The Python files outside that directory belong to the separate 6.x game.
+
+### Build the preview
+
+Use PowerShell 7 on Windows x64 from a clean checkout. Install Inno Setup 6 or 7 for the installer. The script downloads and verifies LLVM-MinGW, Box2D and nlohmann/json inside `build/deps`. It builds both executables, checks the manifest, extracts the portable ZIP and tests the game without signing in.
+
+```powershell
+./infinite/Build.ps1
+```
+
+Add `-SkipInstaller` to build only the portable version. Downloads appear in `build/infinite-download` and rendered frames in `build/infinite-preview`. The release job also checks setup consent, refuses occupied directories, runs the installed build and tests uninstall.
+
+### Inside the C++ version
+
+- [world.hpp](infinite/world.hpp) runs the CPE 3.0 fixed-step simulation on Box2D. Infinite mode uses a floating origin and suspends distant bodies.
+- [game.hpp](infinite/game.hpp) handles editing, saved workshops, controls and sound. [art.hpp](infinite/art.hpp) and [screens.hpp](infinite/screens.hpp) draw the spring world and animated prologue.
+- [account.hpp](infinite/account.hpp) implements [GitHub device authorization](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow) with optional [Windows Credential Manager storage](https://learn.microsoft.com/en-us/windows/win32/api/wincred/nf-wincred-credwritew). The smoke tests use simulated responses and leave real accounts alone.
+- [loader.hpp](infinite/loader.hpp) and [cli.cpp](infinite/cli.cpp) implement CPELoader 3.0 and its local profile controls.
+
+---
+
 # The Cube Beta 6.4.3 — Christmas Workshop
 
 **[Download the stable Windows release](https://github.com/nuttyinc578/the-cube/releases/tag/6.4.3)** · [Release notes](RELEASE_NOTES_6.4.3.md) · [Website](https://nuttyinc578.github.io/the-cube/)
