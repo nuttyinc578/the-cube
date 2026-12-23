@@ -43,8 +43,8 @@ def main():
         if not urlsplit(resource).scheme:
             assert (docs/resource).is_file(), f'Missing website asset: {resource}'
     base = 'https://github.com/nuttyinc578/the-cube/releases/download/'
-    for filename in ('The-Cube-Beta-6.4.3-nightly.3-Setup.exe', 'The-Cube-Beta-Christmas-6.4.3-nightly.3-Portable.zip', 'SHA256SUMS.txt'):
-        assert base+'6.4.3-nightly.3/'+filename in page.links
+    for filename in ('The-Cube-Infinite-7.0.0-nightly.1-Setup.exe', 'The-Cube-Infinite-Spring-7.0.0-nightly.1-Portable.zip', 'SHA256SUMS.txt'):
+        assert base+'7.0.0-nightly.1/'+filename in page.links
     for filename in ('The-Cube-Beta-6.4.3-Setup.exe', 'The-Cube-Beta-Christmas-6.4.3-Portable.zip', 'SHA256SUMS.txt'):
         assert base+'6.4.3/'+filename in page.links
     assert 'href="./#downloads"' in membership and 'downloads' in page.ids
