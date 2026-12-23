@@ -1,10 +1,10 @@
 param([switch]$SkipInstaller,[switch]$TestInstall)
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
-$qa = Join-Path $PWD ('build/infinite-qa-' + [guid]::NewGuid().ToString('N'))
-$download = Join-Path $PWD 'build/infinite-download'
-$archive = 'The-Cube-Infinite-Spring-7.0.0-nightly.1-Portable.zip'
-$setup = 'The-Cube-Infinite-7.0.0-nightly.1-Setup.exe'
+$qa = Join-Path $PWD ('build/spring2-qa-' + [guid]::NewGuid().ToString('N'))
+$download = Join-Path $PWD 'build/spring2-download'
+$archive = 'The-Cube-Infinite-Spring-7.0.0-nightly.2-Portable.zip'
+$setup = 'The-Cube-Infinite-7.0.0-nightly.2-Setup.exe'
 $game = 'The Cube Infinite.exe'
 $expected = @($archive)
 if (!$SkipInstaller) { $expected += $setup }
@@ -22,14 +22,14 @@ function Test-GamePackage([string]$Folder,[string]$Report) {
     if (!$p.WaitForExit(90000)) {throw 'Smoke test timed out'}
     $lines=Get-Content -LiteralPath "$Report/report.txt"
     $lines | Write-Host
-    if ($p.ExitCode -ne 0 -or 'PASS 7.0.0-nightly.1' -notin $lines -or !($lines -match 'CPELoader 3.0 verified')) {throw 'Smoke test failed'}
+    if ($p.ExitCode -ne 0 -or 'PASS 7.0.0-nightly.2' -notin $lines -or !($lines -match 'PASS Pygame') -or !($lines -match 'CPELoader 3.0 verified')) {throw 'Smoke test failed'}
 }
 New-Item -ItemType Directory -Path $qa | Out-Null
 Expand-Archive -LiteralPath "$download/$archive" -DestinationPath "$qa/portable"
-$allowed=@($game,'cpe.exe','Box2D-LICENSE.txt','JSON-LICENSE.txt','LLVM-LICENSE.txt','spring.json','cpe-manifest.json','NIGHTLY_7.0.0.md','LICENCE.txt')
+$allowed=@($game,'cpe.exe','addons','licenses','JSON-LICENSE.txt','LLVM-LICENSE.txt','spring.json','cpe-manifest.json','NIGHTLY_7.0.0.md','LICENCE.txt')
 if (Compare-Object -ReferenceObject $allowed -DifferenceObject @(Get-ChildItem -LiteralPath "$qa/portable" -Force -Name)) {throw 'Unexpected portable contents'}
 Test-GamePackage "$qa/portable" "$qa/screens"
-if (!(Test-Path 'build/infinite-preview')) { Copy-Item -LiteralPath "$qa/screens" -Destination 'build/infinite-preview' -Recurse }
+if (!(Test-Path 'build/spring2-preview')) { Copy-Item -LiteralPath "$qa/screens" -Destination 'build/spring2-preview' -Recurse }
 # Change only this disposable QA copy.
 Add-Content -LiteralPath "$qa/portable/spring.json" -Value ' '
 & "$qa/portable/cpe.exe" --verify
@@ -39,7 +39,7 @@ if ($TestInstall) {
     if ($SkipInstaller -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
         throw 'Run the silent installer test on a disposable hosted runner.'
     }
-    $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{3D578ECB-C655-46F5-8772-8158C193B09D}_is1'
+    $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{46BB33CE-77A3-49C9-96A8-4D6BE80315ED}_is1'
     if (Test-Path -LiteralPath $key) { throw 'Refusing to alter an existing copy' }
     function Invoke-TestSetup([string]$Dest,[string]$Consent) {
         $params="/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /NOICONS /TASKS= /DIR=""$Dest"" $Consent"

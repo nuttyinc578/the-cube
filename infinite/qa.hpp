@@ -20,7 +20,24 @@ inline int qa(const fs::path &dir){
             game.clock=stage.first;picture(game,dir,stage.second);
         }
         game.key(VK_ESCAPE);check(game.page==Home,"Skip");
-        picture(game,dir,L"home.png");game.act(Login);
+        picture(game,dir,L"home.png");
+        game.key('S');check(game.page==Settings&&game.calm,"Reduced effects default");
+        picture(game,dir,L"settings.png");game.act(Calm);game.act(Limit);
+        check(!game.calm&&game.slow,"Settings");game.act(Calm);game.act(GoBack);
+        game.key('P');picture(game,dir,L"multiplayer.png");game.act(GoBack);
+        game.key('A');picture(game,dir,L"addons.png");
+        if(game.loader.intact){
+            check(game.library.packs.size()==3&&game.shape(),"Bundled add-ons");
+            game.act(NextPack);game.act(NextPack);game.act(NextPack);
+            game.act(TogglePack);check(!game.current(),"Disable packs");game.act(TogglePack);
+            game.act(GoBack);game.act(Construct);game.key('8');game.click(450,238,0);game.up();
+            check(w.state.pieces.rbegin()->second.gem.sides==6,"Ruby shape");
+            game.save();game.load();check(w.state.pieces.rbegin()->second.gem.sides==6,"Restore gem");
+            game.key(VK_SPACE);game.key('T');w.step();check(w.remaining>0,"Weather");
+            picture(game,dir,L"orchard.png");
+            w.starter(false);game.act(Menu);game.key('A');game.jewel=false;
+        }
+        game.act(GoBack);game.act(Login);
         picture(game,dir,L"account.png");game.act(GoBack);
         game.act(Info);picture(game,dir,L"help.png");game.act(GoBack);
         game.act(Movie);game.tick(11.1);check(game.page==Home,"Intro did not finish");
@@ -38,9 +55,9 @@ inline int qa(const fs::path &dir){
         check(w.state.pieces.size()==count+1,"Paint");
         game.noticeEnd=0;picture(game,dir,L"build.png");game.key(VK_SPACE);
         check(!game.build&&!game.paused,"Run");
-        game.click(540,260,0);check(w.heldId!=0,"Grab");game.move(610,322);
+        game.click(540,260,0);check(w.hand.id!=0,"Grab");game.move(610,322);
         for(int i=0;i<15;i++)w.step();
-        game.up();check(!w.heldId,"Release");
+        game.up();check(!w.hand.id,"Release");
         game.key('I');check(w.state.infinite,"Infinite enabled");
         int id=w.add({cpe::Cube,30,4,0,19,0,0,0});
         w.gravity(0);w.follow=id;for(int i=0;i<360;i++)w.step();
@@ -105,7 +122,7 @@ inline int qa(const fs::path &dir){
             game.loader.configure(false);check(!game.loader.custom&&game.loader.cfg.spring==17,"Lock");
             report<<"CPELoader 3.0 verified and profile round trip passed\n";
         }
-        report<<"PASS 7.0.0-nightly.1\n";return 0;
+        report<<"PASS 7.0.0-nightly.2\n";return 0;
     }catch(const std::exception &e){report<<"FAIL "<<e.what()<<'\n';return 1;}
 }
 }

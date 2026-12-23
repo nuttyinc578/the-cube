@@ -1,22 +1,25 @@
-# The Cube Infinite · 7.0.0-nightly.1
+# The Cube Infinite · 7.0.0-nightly.2
 
-This is the **Spring Update** preview branch. [Download the Windows prerelease](https://github.com/nuttyinc578/the-cube/releases/tag/7.0.0-nightly.1) or read the [controls and release notes](infinite/NIGHTLY_7.0.0.md).
+This is the **Spring Update** preview branch. [Download the Windows prerelease](https://github.com/nuttyinc578/the-cube/releases/tag/7.0.0-nightly.2) or read the [controls and release notes](infinite/NIGHTLY_7.0.0.md).
 
-The new Windows game lives in [infinite/](infinite/). All gameplay, rendering, sound, sign-in and loader code for 7.0.0 is native C++17. The Python files outside that directory belong to the separate 6.x game.
+The [Spring sandbox](infinite/) combines C++17 with Python, Pygame, Pymunk and Ruby. Host an Infinite workshop with a friend on your LAN, try the three bundled add-ons or change the display and effects under Settings.
 
 ### Build the preview
 
-Use PowerShell 7 on Windows x64 from a clean checkout. Install Inno Setup 6 or 7 for the installer. The script downloads and verifies LLVM-MinGW, Box2D and nlohmann/json inside `build/deps`. It builds both executables, checks the manifest, extracts the portable ZIP and tests the game without signing in.
+Use PowerShell 7 on Windows x64 from a clean checkout. Activate a dedicated Python 3.15.2 or 3.15.3 environment. Put Ruby 3.3 on PATH and install Inno Setup 6 or 7 for the installer. The build script verifies LLVM-MinGW and nlohmann/json, compiles the C++ library and loader, generates the Ruby pack and uses PyInstaller for the game.
 
 ```powershell
+python -m pip install --only-binary=:all: -r requirements-nightly.txt
 ./infinite/Build.ps1
 ```
 
-Add `-SkipInstaller` to build only the portable version. Downloads appear in `build/infinite-download` and rendered frames in `build/infinite-preview`. The release job also checks setup consent, refuses occupied directories, runs the installed build and tests uninstall.
+Add `-SkipInstaller` to build only the portable version. Downloads appear in `build/spring2-download` and rendered frames in `build/spring2-preview`. The release job also checks setup consent, refuses occupied directories, runs the installed build and tests uninstall.
 
-### Inside the C++ version
+### Inside the Spring Update
 
-- [world.hpp](infinite/world.hpp) runs the CPE 3.0 fixed-step simulation on Box2D. Infinite mode uses a floating origin and suspends distant bodies.
+- [app.py](infinite/app.py) handles Pygame input and presents a complete frame at a time. [room.py](infinite/room.py) connects two players over a local network.
+- [world.hpp](infinite/world.hpp) and [physics.py](infinite/physics.py) run CPE 3.0 at 120 Hz. C++ streams active parts and applies forces. Pymunk resolves contacts.
+- [spring.rb](infinite/spring.rb) compiles Crystal Orchard shapes and weather for the [add-on loader](infinite/addons.hpp). Players can use the generated pack without installing Ruby.
 - [game.hpp](infinite/game.hpp) handles editing, saved workshops, controls and sound. [art.hpp](infinite/art.hpp) and [screens.hpp](infinite/screens.hpp) draw the spring world and animated prologue.
 - [account.hpp](infinite/account.hpp) implements [GitHub device authorization](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow) with optional [Windows Credential Manager storage](https://learn.microsoft.com/en-us/windows/win32/api/wincred/nf-wincred-credwritew). The smoke tests use simulated responses and leave real accounts alone.
 - [loader.hpp](infinite/loader.hpp) and [cli.cpp](infinite/cli.cpp) implement CPELoader 3.0 and its local profile controls.
