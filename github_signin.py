@@ -8,6 +8,8 @@ import urllib.parse
 import urllib.request
 import webbrowser
 
+from release_info import VERSION
+
 CLIENT_ID = 'Ov23lidGK36dZlN9a2cW'  # public OAuth App client ID
 VERIFY = 'https://github.com/login/device'
 DEVICE = VERIFY + '/code'
@@ -23,7 +25,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def request(url, data=None, token=None):
     if url not in (DEVICE, TOKEN, USER) or (token is not None and url != USER):
         raise ValueError('Unexpected GitHub endpoint')
-    headers = {'Accept': 'application/json', 'User-Agent': 'TheCubeBeta/6.4.3-nightly.3'}
+    headers = {'Accept': 'application/json', 'User-Agent': f'TheCubeBeta/{VERSION}'}
     if token is not None:
         headers['Authorization'] = 'Bearer ' + token
     req = urllib.request.Request(url, data=None if data is None else urllib.parse.urlencode(data).encode('ascii'),

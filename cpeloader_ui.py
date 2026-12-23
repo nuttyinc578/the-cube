@@ -53,7 +53,7 @@ def render_unlock(app, progress=1, error=''):
     text(app, 'Unlock your cube?', (204, 156), font=app.large, width=683)
     paragraph(app, 'Unlocking lets trusted tools change the engine and game files. Modified code can run with your user permissions. Only flash projects you trust.', pygame.Rect(207, 238, 679, 108))
     panel(app, pygame.Rect(207, 364, 685, 132), color=(43, 34, 43), radius=12)
-    paragraph(app, 'The game restarts after unlocking. Official nightly updates will be blocked; use the external installer. Your existing backups are not deleted.\nComponents: Python · Node.js · Ruby', pygame.Rect(228, 382, 643, 106), (255, 195, 160))
+    paragraph(app, 'The game restarts after unlocking. Official updates will be blocked; use the external installer. Your existing backups are not deleted.\nComponents: Python · Node.js · Ruby', pygame.Rect(228, 382, 643, 106), (255, 195, 160))
     if error:
         text(app, error, (207, 513), (255, 143, 130), width=685)
     else:

@@ -25,7 +25,8 @@ def install(game: Path) -> Path:
     if not game.is_dir(): raise ValueError('Game folder does not exist')
     require_unlocked(game)
     source_game = (game/'cpe'/'backend.py').is_file() and (game/'cube_core.py').is_file()
-    packaged_game = (game/'The Cube Beta Halloween Update.exe').is_file()
+    packaged_game = any((game/name).is_file() for name in (
+        'The Cube Beta Christmas Update.exe', 'The Cube Beta Halloween Update.exe'))
     if not source_game and not packaged_game:
         raise ValueError('Flash requires the updated game source with cpe/backend.py. Flash source, then rebuild the executable.')
     source = Path(__file__).parent

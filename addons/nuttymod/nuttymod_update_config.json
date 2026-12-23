@@ -3,7 +3,7 @@
   "beta_manifest_url": "",
   "stable_version": "1.4.5",
   "beta_version": "1.5.0-beta",
-  "supported_game_versions": ["6.4.0", "6.4.1", "6.4.2-nightly"],
+  "supported_game_versions": ["6.4.0", "6.4.1", "6.4.2-nightly", "6.4.2", "6.4.3-nightly", "6.4.3-nightly.2", "6.4.3-nightly.3", "6.4.3"],
   "cpeloader_unlock_required": true,
   "external_installer_required": true,
   "instructions": "CPELoader must be unlocked. Use trusted signed external installers; every downloaded file must include a SHA-256 hash and an allowed isolated target."

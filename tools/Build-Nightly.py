@@ -1,4 +1,4 @@
-"""Build a separate tested Windows nightly, never an installed game folder."""
+"""Build a separate tested Windows package, never an installed game folder."""
 from __future__ import annotations
 
 import argparse
@@ -6,6 +6,7 @@ import hashlib
 import importlib.metadata
 import json
 import os
+import platform
 from pathlib import Path
 import shutil
 import subprocess
@@ -27,8 +28,8 @@ def main():
     parser.add_argument('--skip-installer', action='store_true')
     parser.add_argument('--download-dir', type=Path, default=ROOT/'build'/'nightly-download')
     args = parser.parse_args()
-    if sys.version_info[:3] != (3, 15, 2):
-        raise RuntimeError('This nightly requires Python 3.15.2. Create a dedicated venv and install requirements-nightly.txt.')
+    if sys.version_info[:3] not in ((3, 15, 2), (3, 15, 3)):
+        raise RuntimeError('This build requires Python 3.15.2 or 3.15.3. Create a dedicated venv and install requirements-nightly.txt.')
     for name, version in (('pygame-ce', '2.5.8'), ('pymunk', '7.3.1'), ('pyinstaller', '6.22.3')):
         if importlib.metadata.version(name) != version:
             raise RuntimeError(f'Install the pinned nightly dependency: {name}=={version}')
@@ -81,7 +82,7 @@ def main():
     # Smoke testing only renders to an explicit build QA folder, never userdata.
     run(folder/EXE_NAME, '--nightly-self-test', ROOT/'build'/'nightly-qa'/'report.json', timeout=120)
     report = json.loads((ROOT/'build'/'nightly-qa'/'report.json').read_text(encoding='utf-8'))
-    if (report['python'] != '3.15.2' or report['version'] != VERSION or not report['physics_ok']
+    if (report['python'] != platform.python_version() or report['version'] != VERSION or not report['physics_ok']
             or report['archive_frames'] != 8 or report['archive_ending_frames'] != 5):
         raise RuntimeError('Frozen nightly smoke test did not pass.')
     run(sys.executable, ROOT/'tools'/'Package-BaseHalloween.py', '--build-dir', 'build/nightly-game',
@@ -103,11 +104,11 @@ def main():
     shutil.copy2(portable, output/portable.name)
     shutil.copy2(ROOT/NOTES_FILE, output/NOTES_FILE)
     if not args.skip_installer:
-        candidates = [Path(os.environ.get('ProgramFiles(x86)', 'C:/Program Files (x86)'))/'Inno Setup 6'/'ISCC.exe',
-                      Path(os.environ.get('ProgramFiles', 'C:/Program Files'))/'Inno Setup 6'/'ISCC.exe']
+        candidates = [Path(os.environ[key])/f'Inno Setup {major}'/'ISCC.exe'
+                      for major in (6, 7) for key in ('ProgramFiles(x86)', 'ProgramFiles') if key in os.environ]
         compiler = next((p for p in candidates if p.is_file()), None)
         if compiler is None:
-            raise RuntimeError('Install Inno Setup 6 to build the nightly installer, or use --skip-installer.')
+            raise RuntimeError('Install Inno Setup 6 or 7 to build the Windows installer, or use --skip-installer.')
         run(compiler, f'/DPayloadDir={folder}', f'/DOutputDir={output}',
             f'/DReleaseVersion={VERSION}', f'/DGameExe={EXE_NAME}', f'/DGameName={APP_NAME}',
             f'/DInstallerId={INSTALLER_ID}', f'/DSetupName={Path(SETUP_NAME).stem}',
@@ -116,7 +117,7 @@ def main():
             ROOT/'installer'/'TheCubeBetaNightly.iss')
     products = [p for p in output.iterdir() if p.suffix in {'.zip', '.exe'}]
     (output/'SHA256SUMS.txt').write_text(''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in sorted(products)), encoding='ascii')
-    print(f'Tested nightly downloads: {output}', flush=True)
+    print(f'Tested Windows downloads: {output}', flush=True)
 
 
 if __name__ == '__main__':

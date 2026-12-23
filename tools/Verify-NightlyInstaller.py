@@ -10,7 +10,7 @@ import winreg
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from cpeloader import CPELoader
-from release_info import EXE_NAME, SETUP_NAME, INSTALLER_ID
+from release_info import VERSION, EXE_NAME, SETUP_NAME, INSTALLER_ID
 
 REGISTRY = 'Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{'+INSTALLER_ID+'}_is1'
 
@@ -25,7 +25,7 @@ def registered():
 
 def main():
     if registered():
-        raise RuntimeError('An existing nightly installation is registered. Refusing to alter it for QA.')
+        raise RuntimeError('An existing installation is registered. Refusing to alter it for QA.')
     folder = Path(tempfile.mkdtemp(prefix='nightly-installer-qa-', dir=ROOT/'build')).resolve()
     if not folder.is_relative_to((ROOT/'build').resolve()):
         raise RuntimeError('A repository build-only folder is required.')
@@ -46,7 +46,7 @@ def main():
     assert len(list(occupied.iterdir())) == 1, 'An existing folder was changed'
     installed = folder/'installed'
     try:
-        assert setup(installed, True) == 0, 'Nightly installer failed'
+        assert setup(installed, True) == 0, 'Windows installer failed'
         assert (installed/'LICENCE.txt').read_bytes() == (ROOT/'LICENCE.txt').read_bytes()
         assert not CPELoader(installed).unlocked
         assert CPELoader(installed).changes() == [], 'Installed payload hashes differ'
@@ -55,7 +55,8 @@ def main():
         subprocess.run([str(installed/EXE_NAME), '--nightly-self-test', str(report)],
                        env=env, timeout=180, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
         data = json.loads(report.read_text(encoding='utf-8'))
-        assert data['python'] == '3.15.2' and data['instance_menu_binding_ok'] and data['physics_ok']
+        assert data['python'] in ('3.15.2', '3.15.3') and data['version'] == VERSION
+        assert data['instance_menu_binding_ok'] and data['physics_ok']
         assert CPELoader(installed).changes() == []
     finally:
         uninstaller = installed/'unins000.exe'
@@ -63,7 +64,7 @@ def main():
             subprocess.run([str(uninstaller), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'],
                            timeout=180, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
     assert not registered(), 'The QA uninstall registration remains'
-    print('Nightly installer passed: MIT consent, overwrite refusal, locked payload, frozen game and uninstall.')
+    print('Windows installer passed: MIT consent, overwrite refusal, locked payload, frozen game and uninstall.')
 
 
 if __name__ == '__main__':

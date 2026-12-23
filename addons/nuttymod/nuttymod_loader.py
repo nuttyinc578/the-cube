@@ -19,7 +19,8 @@ _BOOTSTRAP_DIR = Path(__file__).resolve().parent
 _RUNTIME_FILE = _BOOTSTRAP_DIR / "nuttymod_runtime_v122.pyc"
 STABLE_LOADER_VERSION = "1.4.5"
 BETA_LOADER_VERSION = "1.5.0-beta"
-SUPPORTED_GAME_VERSIONS = ("6.4.0", "6.4.1", "6.4.2-nightly", "6.4.2", "6.4.3-nightly", "6.4.3-nightly.2", "6.4.3-nightly.3")
+SUPPORTED_GAME_VERSIONS = ("6.4.0", "6.4.1", "6.4.2-nightly", "6.4.2", "6.4.3-nightly", "6.4.3-nightly.2", "6.4.3-nightly.3", "6.4.3")
+GAME_EXECUTABLES = ('The Cube Beta Christmas Update.exe', 'The Cube Beta Nightly.exe', 'The Cube Beta Halloween Update.exe')
 CPELOADER_COMPONENTS = (
     "cpeloader.py",
     "cpeloader_core_runtime.js",
@@ -30,11 +31,11 @@ CPELOADER_COMPONENTS = (
 def _find_game_root() -> Path:
     for candidate in (_BOOTSTRAP_DIR, *_BOOTSTRAP_DIR.parents):
         has_game = any((candidate/name).is_file() for name in
-            ('cube_core.py', 'The Cube Beta Halloween Update.exe', 'The Cube Beta Nightly.exe'))
+            ('cube_core.py', *GAME_EXECUTABLES))
         if has_game and (candidate / "cpeloader.py").is_file():
             return candidate
     raise RuntimeError(
-        "NuttyMod could not find the Halloween game root or CPELoader. "
+        "NuttyMod could not find the game root or CPELoader. "
         "Keep addons/nuttymod inside a complete game installation."
     )
 
@@ -84,11 +85,11 @@ def _game_version(root: Path) -> str:
         )
         if match:
             return match.group(1)
-    for name in ('The Cube Beta Nightly.exe', 'The Cube Beta Halloween Update.exe'):
+    for name in GAME_EXECUTABLES:
         version = _windows_executable_version(root/name)
         if version:
             return version
-    raise RuntimeError("NuttyMod could not identify the Halloween game version.")
+    raise RuntimeError("NuttyMod could not identify the game version.")
 
 
 def _require_supported_halloween_game(root: Path) -> str:
@@ -97,7 +98,7 @@ def _require_supported_halloween_game(root: Path) -> str:
         supported = ", ".join(SUPPORTED_GAME_VERSIONS)
         raise RuntimeError(
             f"The Cube Beta {version} is not supported by this NuttyMod build. "
-            f"Supported Halloween versions: {supported}."
+            f"Supported versions: {supported}."
         )
     return version
 

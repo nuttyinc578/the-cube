@@ -15,7 +15,7 @@ from typing import Any
 SERVICE_NAME = "NuttyMod Service"
 SERVICE_VERSION = "1.4.5"
 BETA_SERVICE_VERSION = "1.5.0-beta"
-SUPPORTED_GAME_VERSIONS = ("6.4.0", "6.4.1", "6.4.2-nightly")
+SUPPORTED_GAME_VERSIONS = ("6.4.0", "6.4.1", "6.4.2-nightly", "6.4.2", "6.4.3-nightly", "6.4.3-nightly.2", "6.4.3-nightly.3", "6.4.3")
 CPELOADER_COMPONENTS = (
     "cpeloader.py",
     "cpeloader_core_runtime.js",

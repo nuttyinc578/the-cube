@@ -56,6 +56,12 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(result[0].version, '6.5.0')
         self.assertTrue(result[0].installer)
 
+    def test_stable_updates_exclude_prereleases_and_nightly_tags(self):
+        preview = dict(release(version='6.5.0'), prerelease=True)
+        records = [preview, release(version='6.4.4-nightly.1'), release(version='6.4.3')]
+        self.assertEqual([item.version for item in parse_updates(records, '6.4.2')], ['6.4.3'])
+        self.assertEqual(parse_updates(records, '6.4.3'), [])
+
     def test_numbered_nightlies_sort_without_downgrades(self):
         versions = ['6.4.3-nightly', '6.4.3-nightly.2', '6.4.3-nightly.10', '6.4.3']
         self.assertEqual(sorted(reversed(versions), key=version_key), versions)

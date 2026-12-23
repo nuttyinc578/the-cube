@@ -1,4 +1,4 @@
-"""The Cube Beta 6.4.3 nightly - Fluent Christmas, CPE 0.0.3 and CPELoader v2."""
+"""The Cube Beta 6.4.3 - Fluent Christmas, CPE 0.0.3 and CPELoader v2."""
 
 from __future__ import annotations
 

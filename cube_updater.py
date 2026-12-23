@@ -15,7 +15,7 @@ from cube_launcher.core import request, redirected, update_guard
 REPO = 'nuttyinc578/the-cube'
 API = f'https://api.github.com/repos/{REPO}/releases?per_page=100'
 RELEASES_URL = f'https://github.com/{REPO}/releases'
-NIGHTLY_URL = 'https://nightly.link/nuttyinc578/the-cube/workflows/build-nightly/main/The-Cube-Beta-6.4.3-nightly-Windows.zip'
+NIGHTLY_URL = f'{RELEASES_URL}/tag/6.4.3-nightly.3'
 LIMIT = 900 * 1024 * 1024
 
 
@@ -45,7 +45,10 @@ def parse_updates(payload, current):
             continue
         tag = release.get('tag_name', '')
         try:
-            if version_key(tag) <= version_key(current):
+            candidate, installed = version_key(tag), version_key(current)
+            if candidate <= installed:
+                continue
+            if '-nightly' not in current and (release.get('prerelease') or '-nightly' in tag):
                 continue
         except (ValueError, TypeError):
             continue

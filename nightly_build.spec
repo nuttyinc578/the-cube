@@ -1,4 +1,4 @@
-# Dedicated nightly build; stable release specs and assets are unchanged.
+# Windows build for the version and channel in release_info.py.
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files
 import sys

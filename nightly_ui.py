@@ -1,8 +1,9 @@
-"""6.4.2 nightly: Fluent home, theme gallery, settings and official updater."""
+"""Fluent home, theme gallery, settings and official updater."""
 from __future__ import annotations
 
 import json
 import queue
+import platform
 import threading
 import time
 import webbrowser
@@ -279,7 +280,7 @@ def _updater_menu(app):
                 busy = False
                 if kind == 'check':
                     updates, downloaded = result, None
-                    status = f'Available: {updates[0].version} / {updates[0].name}' if updates else 'No newer checksum-verified release is available. Nightly artifacts are listed separately.'
+                    status = f'Available: {updates[0].version} / {updates[0].name}' if updates else 'No newer checksum-verified release is available. Previews are listed separately.'
                 elif kind == 'download':
                     downloaded = result
                     status = 'Download verified. '+('Run the installer below, then the game exits.' if updates[0].installer else 'Open the download folder; close the game before installing with the launcher.')
@@ -293,7 +294,7 @@ def _updater_menu(app):
         background(app)
         text(app, 'OFFICIAL DOWNLOADS ONLY', (70, 44), accent(app))
         text(app, 'Cube Beta Updater', (67, 83), font=app.large)
-        text(app, f'Installed: {VERSION} / Python 3.15.2 / {CHANNEL}', (70, 147), SECONDARY)
+        text(app, f'Installed: {VERSION} / Python {platform.python_version()} / {CHANNEL}', (70, 147), SECONDARY)
         panel(app, pygame.Rect(70, 201, 960, 228))
         text(app, 'Updates blocked' if blocked else 'You stay in control.', (95, 227), font=app.font)
         paragraph(app, blocked or status, pygame.Rect(95, 273, 904, 131), (255, 166, 130) if blocked else SECONDARY)
@@ -334,7 +335,7 @@ def _updater_menu(app):
         elif selected == 3:
             if blocked:
                 status = blocked
-            elif confirmation(app, 'Open nightly downloads?', 'Nightly builds are experimental. This opens nightly.link for the official GitHub Actions artifact. It is not a verified update or an automatic installation.', 'OPEN NIGHTLY.LINK'):
+            elif confirmation(app, 'Open nightly downloads?', 'Nightly builds are experimental. This opens the Christmas preview on GitHub. It is not a verified update or an automatic installation.', 'OPEN GITHUB'):
                 webbrowser.open(NIGHTLY_URL)
 
 

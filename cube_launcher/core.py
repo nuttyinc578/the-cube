@@ -279,7 +279,8 @@ class Launcher:
                     moved.rename(game)
             else:
                 shutil.copy2(archive, game/release['name'])
-            executables = [p for p in game.glob('*.exe') if not any(t in p.name.lower() for t in ('setup', 'unins', 'flasher', 'launcher'))]
+            executables = [p for p in game.glob('*.exe') if p.name.lower() != 'cpe.exe'
+                           and not any(t in p.name.lower() for t in ('setup', 'unins', 'flasher', 'launcher'))]
             if len(executables) != 1:
                 raise ValueError('Package must contain exactly one top-level game EXE. Staging retained for inspection.')
             components = ('cpeloader.py', 'cpeloader_core_runtime.js', 'cpeloader_core.rb')

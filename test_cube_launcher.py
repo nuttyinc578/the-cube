@@ -23,7 +23,11 @@ class LauncherTests(unittest.TestCase):
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, 'w') as archive:
             prefix = 'The Cube/' if wrapped else ''
-            archive.writestr(prefix+'The Cube Beta.exe', b'ordinary test placeholder, never executed')
+            if version == '6.4.3':
+                archive.writestr(prefix+'cpe.exe', b'repair utility')
+                archive.writestr(prefix+'The Cube Beta Christmas Update.exe', b'game')
+            else:
+                archive.writestr(prefix+'The Cube Beta.exe', b'ordinary test placeholder, never executed')
             archive.writestr(prefix+'settings.json', json.dumps({'volume': 70}))
             archive.writestr(prefix+'cpeloader.py', '"""Ordinary test loader component, never executed."""')
         data = buffer.getvalue()
@@ -35,6 +39,11 @@ class LauncherTests(unittest.TestCase):
         release, data = self.release(version, wrapped)
         with patch('cube_launcher.core.request', return_value=io.BytesIO(data)):
             return self.manager.install('default', release, update)
+
+    def test_christmas_portable_uses_game_instead_of_repair_utility(self):
+        base = self.install('6.4.3')
+        self.assertTrue((base/'game'/'cpe.exe').is_file())
+        self.assertEqual(self.manager.info('default')['exe'], 'The Cube Beta Christmas Update.exe')
 
     def test_install_and_wrapper_layout(self):
         base = self.install(wrapped=True)

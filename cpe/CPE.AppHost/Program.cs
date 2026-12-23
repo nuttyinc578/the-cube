@@ -47,7 +47,7 @@ var nodeBridge = builder
 var bridgeEndpoint = nodeBridge.GetEndpoint("http");
 
 var gameFolder = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", ".."));
-var packagedGame = new[] { "The Cube Beta Nightly.exe", "The Cube Beta Halloween Update.exe", "The Cube Beta Error Update.exe" }
+var packagedGame = new[] { "The Cube Beta Christmas Update.exe", "The Cube Beta Nightly.exe", "The Cube Beta Halloween Update.exe", "The Cube Beta Error Update.exe" }
     .Select(name => Path.Combine(gameFolder, name)).FirstOrDefault(File.Exists);
 var gameExecutable = packagedGame is not null
     ? builder.AddExecutable("the-cube-beta", packagedGame, "../..")
