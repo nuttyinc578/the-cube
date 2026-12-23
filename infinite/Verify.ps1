@@ -1,0 +1,63 @@
+param([switch]$SkipInstaller,[switch]$TestInstall)
+$ErrorActionPreference = 'Stop'
+Set-Location (Join-Path $PSScriptRoot '..')
+$qa = Join-Path $PWD ('build/infinite-qa-' + [guid]::NewGuid().ToString('N'))
+$download = Join-Path $PWD 'build/infinite-download'
+$archive = 'The-Cube-Infinite-Spring-7.0.0-nightly.1-Portable.zip'
+$setup = 'The-Cube-Infinite-7.0.0-nightly.1-Setup.exe'
+$game = 'The Cube Infinite.exe'
+$expected = @($archive)
+if (!$SkipInstaller) { $expected += $setup }
+$lines = @(Get-Content -LiteralPath "$download/SHA256SUMS.txt")
+if ($lines.Count -ne $expected.Count) { throw 'Wrong number of downloads' }
+foreach ($file in $expected) {
+    $sum = (Get-FileHash -LiteralPath "$download/$file").Hash.ToLowerInvariant()
+    if ("$sum  $file" -cnotin $lines) { throw "Checksum mismatch for $file" }
+}
+function Test-GamePackage([string]$Folder,[string]$Report) {
+    & "$Folder/cpe.exe" --verify
+    if ($LASTEXITCODE) { throw 'Changed or missing game files' }
+    if ((& "$Folder/cpe.exe" --cpeloader --version) -ne 'CPELoader v3.0') { throw 'Wrong CPELoader' }
+    $p=Start-Process -FilePath "$Folder/$game" -ArgumentList "--self-test ""$Report""" -PassThru -WindowStyle Hidden
+    if (!$p.WaitForExit(90000)) {throw 'Smoke test timed out'}
+    $lines=Get-Content -LiteralPath "$Report/report.txt"
+    $lines | Write-Host
+    if ($p.ExitCode -ne 0 -or 'PASS 7.0.0-nightly.1' -notin $lines -or !($lines -match 'CPELoader 3.0 verified')) {throw 'Smoke test failed'}
+}
+New-Item -ItemType Directory -Path $qa | Out-Null
+Expand-Archive -LiteralPath "$download/$archive" -DestinationPath "$qa/portable"
+$allowed=@($game,'cpe.exe','Box2D-LICENSE.txt','JSON-LICENSE.txt','LLVM-LICENSE.txt','spring.json','cpe-manifest.json','NIGHTLY_7.0.0.md','LICENCE.txt')
+if (Compare-Object -ReferenceObject $allowed -DifferenceObject @(Get-ChildItem -LiteralPath "$qa/portable" -Force -Name)) {throw 'Unexpected portable contents'}
+Test-GamePackage "$qa/portable" "$qa/screens"
+if (!(Test-Path 'build/infinite-preview')) { Copy-Item -LiteralPath "$qa/screens" -Destination 'build/infinite-preview' -Recurse }
+# Change only this disposable QA copy.
+Add-Content -LiteralPath "$qa/portable/spring.json" -Value ' '
+& "$qa/portable/cpe.exe" --verify
+if ($LASTEXITCODE -ne 1) {throw 'CPELoader did not flag changed settings'}
+$global:LASTEXITCODE=0
+if ($TestInstall) {
+    if ($SkipInstaller -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+        throw 'Run the silent installer test on a disposable hosted runner.'
+    }
+    $key='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{3D578ECB-C655-46F5-8772-8158C193B09D}_is1'
+    if (Test-Path -LiteralPath $key) { throw 'Refusing to alter an existing copy' }
+    function Invoke-TestSetup([string]$Dest,[string]$Consent) {
+        $params="/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /NOICONS /TASKS= /DIR=""$Dest"" $Consent"
+        $task=Start-Process -FilePath "$download/$setup" -ArgumentList $params -WindowStyle Hidden -PassThru -Wait
+        return $task.ExitCode
+    }
+    $occupied=New-Item -ItemType Directory -Path "$qa/occupied"
+    Set-Content -LiteralPath "$occupied/keep.txt" -Value 'preserve'
+    if ((Invoke-TestSetup "$qa/declined" '') -eq 0 -or (Test-Path "$qa/declined")) {throw 'Missing MIT consent'}
+    if ((Invoke-TestSetup $occupied.FullName '/ACCEPTMIT=yes') -eq 0 -or (Get-Content "$occupied/keep.txt") -ne 'preserve') {throw 'Existing folder changed'}
+    if ((Invoke-TestSetup "$qa/installed" '/ACCEPTMIT=yes') -ne 0) {throw 'Installer failed'}
+    try {
+        Test-GamePackage "$qa/installed" "$qa/installed-test"
+        if ((Get-FileHash -LiteralPath "$qa/installed/$game").Hash -ne (Get-FileHash -LiteralPath "$qa/portable/$game").Hash) {throw 'Installer and portable differ'}
+    } finally {
+        $uninstall=Start-Process -FilePath "$qa/installed/unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait -WindowStyle Hidden
+        if ($uninstall.ExitCode -ne 0 -or (Test-Path $key) -or (Test-Path "$qa/installed/$game")) {throw 'Uninstall failed'}
+    }
+    Write-Host 'Installer consent, overwrite refusal, install, smoke test and uninstall passed.'
+}
+Write-Host 'Release verification passed.'
