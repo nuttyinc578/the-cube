@@ -45,8 +45,9 @@ def main():
     base = 'https://github.com/nuttyinc578/the-cube/releases/download/'
     for filename in ('The-Cube-Beta-6.4.3-nightly.3-Setup.exe', 'The-Cube-Beta-Christmas-6.4.3-nightly.3-Portable.zip', 'SHA256SUMS.txt'):
         assert base+'6.4.3-nightly.3/'+filename in page.links
-    assert base+'6.4.2/The-Cube-Beta-6.4.2-Setup.exe' in page.links
-    assert base+'6.4.2/The-Cube-Beta-Halloween-6.4.2-Portable.zip' in page.links
+    for filename in ('The-Cube-Beta-6.4.3-Setup.exe', 'The-Cube-Beta-Christmas-6.4.3-Portable.zip', 'SHA256SUMS.txt'):
+        assert base+'6.4.3/'+filename in page.links
+    assert 'href="./#downloads"' in membership and 'downloads' in page.ids
     assert 'Build not yet available' not in html and 'No matching published package' not in html
     assert 'public GameLift hosting is not live' in html
     assert 'nightly3-special-player.png' in page.images

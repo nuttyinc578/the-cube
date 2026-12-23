@@ -1,32 +1,29 @@
-# The Cube Beta — 6.4.2 Stable / 6.4.3 Nightly
+# The Cube Beta 6.4.3 — Christmas Workshop
 
-**Stable:** [6.4.2 installer and portable](https://github.com/nuttyinc578/the-cube/releases/tag/6.4.2).
-**Experimental:** [6.4.3-nightly.3 installer, portable and checksums](https://github.com/nuttyinc578/the-cube/releases/tag/6.4.3-nightly.3).
-[Website](https://nuttyinc578.github.io/the-cube/).
+**[Download the stable Windows release](https://github.com/nuttyinc578/the-cube/releases/tag/6.4.3)** · [Release notes](RELEASE_NOTES_6.4.3.md) · [Website](https://nuttyinc578.github.io/the-cube/)
 
-The new nightly uses Python 3.15.2 with pygame-ce and brings the Christmas Workshop, eight themes, CPE 0.0.3-nightly protected caches, two-step Fast CPE consent (Ctrl+Alt+T), CPELoader v2 and the Cube Beta Updater. The Power & Remastered countdown awaits a release date. See [nightly notes and build instructions](NIGHTLY_6.4.3.md). Nightly builds are experimental; keep them separate from stable installs and backups.
+Drop shapes into a snowy physics sandbox, throw them across the workshop, and tap **E** to trigger Snow Globe, Gift Shower or Sleigh Breeze. Play solo or with friends on a local network. The theme gallery remembers your choice across eight built-in themes.
 
-Nightly.3 adds optional GitHub sign-in, the Sky Gate key and DVD archive, and the Special Player ending after the credits. GitHub contribution options open in the browser; the game never submits issues or pull requests automatically.
+Take the Sky Key from **Security ???**, hold **E** in the game and bring the DVD back to the computer. Browse the archive with the arrow keys and look for the Special Player ending after the credits. GitHub sign-in is optional. Press **G** during loading to start it, or play as a guest.
 
 [![CPE release](https://img.shields.io/github/v/release/nuttyinc578/CPE-OPEN-source?style=for-the-badge&label=CPE)](https://github.com/nuttyinc578/CPE-OPEN-source/releases/latest)
 [![CPE status](https://github.com/nuttyinc578/CPE-OPEN-source/actions/workflows/build.yml/badge.svg)](https://github.com/nuttyinc578/CPE-OPEN-source/actions/workflows/build.yml)
 
-[![Build The Cube Beta Nightly](https://github.com/nuttyinc578/the-cube/actions/workflows/build-nightly.yml/badge.svg?branch=main)](https://github.com/nuttyinc578/the-cube/actions/workflows/build-nightly.yml)
-[![Download stable 6.4.2](https://img.shields.io/badge/Download-6.4.2_Stable-ff7a18?style=for-the-badge&logo=windows)](https://github.com/nuttyinc578/the-cube/releases/tag/6.4.2)
-[![Download nightly](https://img.shields.io/badge/nightly.link-6.4.3_Nightly-9d59d4?style=for-the-badge)](https://nightly.link/nuttyinc578/the-cube/workflows/build-nightly/main/The-Cube-Beta-6.4.3-nightly-Windows.zip)
+[![Build The Cube Beta for Windows](https://github.com/nuttyinc578/the-cube/actions/workflows/build-nightly.yml/badge.svg?branch=main)](https://github.com/nuttyinc578/the-cube/actions/workflows/build-nightly.yml)
+[![Download stable 6.4.3](https://img.shields.io/badge/Download-6.4.3_Stable-ff7a18?style=for-the-badge&logo=windows)](https://github.com/nuttyinc578/the-cube/releases/tag/6.4.3)
 [![Theme Store](https://github.com/nuttyinc578/the-cube/actions/workflows/themes.yml/badge.svg?branch=main)](https://github.com/nuttyinc578/the-cube/actions/workflows/themes.yml)
 [![Download themes](https://img.shields.io/badge/nightly.link-download_themes-7c3aed?style=for-the-badge)](https://nightly.link/nuttyinc578/the-cube/workflows/themes/main/The-Cube-Beta-Themes.zip)
 
 > [!CAUTION]
-> **The Cube Beta 5.0 is no longer supported.** It no longer receives bug fixes, compatibility updates, security updates, or technical support. Upgrade to stable 6.4.2.
+> **The Cube Beta 5.0 is no longer supported.** It no longer receives bug fixes, compatibility updates, security updates, or technical support. Upgrade to stable 6.4.3.
 
 The Cube Beta is an interactive physics sandbox powered by the Cube Physics Engine (CPE) and Integrated Particle Engine (IPE). Version 6.4.0 adds an animated Halloween world and a mysterious **SECURITY ???** door. It opens the full-screen Broken Lands terminal: log in to the abandoned computer, run `OG.exe -list`, and recover a supported historical version with `OG.exe -6.3.0`, `OG.exe -6.2.2`, or `OG.exe -5.1`.
 
 ## CPELoader v2
 
-The Christmas nightly includes a standalone `cpe.exe`. Open **Open CPE Command Prompt.cmd** in the game folder and run `cpe -connect "C:\Games\The Cube Beta" -LOCK -cpeloader`. Omit `-LOCK` for read-only status. Run `cpe -cpeloader --v` (or `--version`) to show the bundled loader version without connecting to a game folder. Relocking keeps existing file-modification warnings. See [command and Fast CPE documentation](CPELOADER_V2.md).
+The Christmas update includes a standalone `cpe.exe`. Open **Open CPE Command Prompt.cmd** in the game folder and run `cpe -connect "C:\Games\The Cube Beta" -LOCK -cpeloader`. Omit `-LOCK` for read-only status. Run `cpe -cpeloader --v` (or `--version`) to show the bundled loader version without connecting to a game folder. Relocking keeps existing file-modification warnings. See [command and Fast CPE documentation](CPELOADER_V2.md).
 
-Nightly.2 also includes a visual recovery screen and bundled repair image: `cpe --cpeloader -cpe/repair -cpeloader/repair`. Close the game first. Repair asks before replacing files, backs up originals and preserves saves and lock state. Missing loader files produce a clear `CPELOADER_MISSING` message. See the recovery documentation before restoring a modified game.
+To open the recovery screen, run `cpe --cpeloader -cpe/repair -cpeloader/repair`. Close the game first. Repair asks before replacing files, backs up originals and preserves saves and lock state. Missing loader files produce a clear `CPELOADER_MISSING` message. See the recovery documentation before restoring a modified game.
 
 For console-only full-game recovery, run `cpe --cpeloader --connect -fullgame/repair --no-gui`. A bare `--connect` selects the folder containing `cpe.exe`; you can also supply a quoted game-folder path. This restores bundled game files, including bundled themes and add-ons, while preserving saves, settings, extra custom files and lock state.
 
@@ -48,38 +45,30 @@ NuttyMod is isolated under `addons/nuttymod` and is not scanned during a normal 
 
 ## Download
 
-- [Download the latest successful main-branch artifact with nightly.link](https://nightly.link/nuttyinc578/the-cube/workflows/build-nightly/main/The-Cube-Beta-6.4.3-nightly-Windows.zip)
-- [Open the stable 6.4.2 GitHub Release](https://github.com/nuttyinc578/the-cube/releases/tag/6.4.2)
+- [Windows installer](https://github.com/nuttyinc578/the-cube/releases/download/6.4.3/The-Cube-Beta-6.4.3-Setup.exe)
+- [Portable ZIP](https://github.com/nuttyinc578/the-cube/releases/download/6.4.3/The-Cube-Beta-Christmas-6.4.3-Portable.zip)
+- [SHA-256 checksums](https://github.com/nuttyinc578/the-cube/releases/download/6.4.3/SHA256SUMS.txt)
 
-The nightly.link ZIP contains:
-
-- `The-Cube-Beta-6.4.3-nightly.3-Setup.exe`
-- `The-Cube-Beta-Christmas-6.4.3-nightly.3-Portable.zip`
-- `SHA256SUMS.txt`
-
-The custom installer displays the MIT License and requires acceptance before installation. The Windows files are not digitally signed, so SmartScreen may show an unknown-publisher warning.
-
-Older builds do not recognize numbered nightly revisions in their updater. Download nightly.3 directly from GitHub and install or extract it into a separate empty folder.
+Use a new, empty folder. For the portable version, extract the entire ZIP and run **The Cube Beta Christmas Update.exe**. Keep your existing installations and saves separate. The installer asks for acceptance of the MIT License. Windows may warn that the downloads are unsigned.
 
 ## Run from source
 
-For the current nightly, use Python 3.15.2 in a dedicated virtual environment, then run:
+Use Python 3.15.2 or 3.15.3 in a dedicated virtual environment. Ruby is needed for Ruby add-ons and their tests.
 
 ```powershell
 python -m pip install --only-binary=:all: -r requirements-nightly.txt
+.\tools\Get-FallMusic.ps1
 python the_cube_beta_summer.py
 ```
 
-Run the automated tests with:
+## Build and verify on Windows
+
+Install Inno Setup 6 or 7, then run the following commands from a clean checkout with the dependencies above. The build runs the game tests and writes the installer, portable ZIP, release notes and checksums to `build/nightly-download`. Use a disposable Windows environment for the installer test.
 
 ```powershell
-python -m unittest test_halloween_music test_og_recovery test_nuttymod_isolation test_error_update test_summer_game test_theme_system test_legacy_versions cpe.tests.test_cpe cpe.tests.test_full_stack -v
-```
-
-Build the complete Windows downloads with Inno Setup 6 installed. The build downloads the verified Pixabay music from its immutable archived source commit and checks its SHA-256 hash:
-
-```powershell
-.\tools\Prepare-Release.ps1 -Version 6.4.0
+python tools/Build-Nightly.py
+python tools/Verify-NightlyInstaller.py
+python tools/Verify-NightlyArtifacts.py
 ```
 
 ## Theme Store
