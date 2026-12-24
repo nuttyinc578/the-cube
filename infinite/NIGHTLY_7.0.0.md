@@ -1,17 +1,52 @@
-# The Cube Infinite · Spring Update 7.0.0-nightly.2
+# The Cube Infinite · Spring Update 7.0.0-nightly.4
 
-Build an Infinite workshop together. The Spring Update restores two-player LAN rooms, settings and add-ons. The Windows x64 game now uses C++, Python, Pygame and Pymunk, with a Ruby build step for the Crystal Orchard pack. PyInstaller bundles the runtime.
+This Windows x64 preview includes two applications. Launch **The Cube Infinite.exe** to play, or **The Cube Infinite Studios.exe** to create local projects. Keep the whole package together.
 
-[Christmas 6.4.3](https://github.com/nuttyinc578/the-cube/releases/tag/6.4.3) remains the stable release.
+## Infinite Mode
 
-## Build together
+Choose **Settings → Infinite Mode** and review the compatibility warning. The game checks for 2 GB of RAM, 20 GB free on the install drive, an Intel CPU and integrated, Intel UHD or NVIDIA graphics. Unknown devices need a manual check. You can cancel or continue. The warning is advisory.
 
-1. Both players launch nightly.2 on the same trusted private IPv4 network. GitHub sign-in is optional.
-2. The host chooses a pack in **Add-ons**, opens or builds a workshop, then selects **Multiplayer → Host an Infinite workshop**. Share the room code privately.
-3. The guest types or pastes the full code in **Multiplayer** and selects **Join workshop**. Both players can place, rotate, erase and throw parts. Each sees the other player's pointer.
-4. The host moves the shared camera, runs or pauses physics, triggers events, undoes edits and saves. Choose **Leave** to end the room. The host keeps the changes and the guest returns to their own workshop.
+Press **B** to build. Try **L** and click an open spot to place a buggy. Press **Space** to run it, then **W** to drive forward, reverse or coast. Point at the buggy and press **F** to follow. The first valley starts flat. Travel with **A** and **D** to reach new hills.
 
-Rooms support one host and one guest. The connection is direct and unencrypted. Use a trusted LAN. Windows Firewall may prompt when hosting. There is no public matchmaking or relay. Only visible pieces and the selected pack's validated data are sent to the guest.
+* **9** places a wheel. Use **K** and click two parts within 3 m for a pivoting axle.
+* **J** connects two parts with a string up to 12 m long. At least one part must be movable. Press **Esc** to cancel a connection or right-click to remove it.
+* **U** cycles through water levels up to 8 m and back to dry land. The Water Physics Engine (WPE) applies buoyancy, drag and current. Try a light part and a dense part together.
+
+## The Cube Infinite Studios
+
+The installer offers a **desktop shortcut** with **F2**. Clear the F2 option if you use that key for Rename. The portable ZIP includes the same editor. Run the Studios executable directly after extracting the ZIP.
+
+Sign in with GitHub through The Cube Beta and choose **Continue to editor**. A remembered account is checked again on launch. Guest play remains available in the game. Projects stay on this PC and each category has eight slots. Click the project name to edit it. Saving into a used slot requires a second click.
+
+* **Themes** changes the sky, horizon, grass and water colors.
+* **Terrain** controls the seed, hill height, spacing, water level and current. Use the arrows to move the preview. Drag to sculpt individual points and right-click to return a point to its generated height. Each world can have up to 512 edited points.
+* **Add-ons** creates a shape and event using the Cube Addon Engine. In the game, choose **Add-ons → Reload packs** and select your pack. Press **8** for the shape and **T** for its event.
+* **Maps** opens the build tools. Choose **Import** to edit a copy of a game save. Press **Esc** to return to the editor and **Save map** to keep your work. The game save stays intact.
+
+In The Cube Infinite, choose **Load save → Local projects**. Click the type button to cycle between map, theme and terrain. Choose the slot and click its name to load it. Press **Ctrl+Z** to undo.
+
+### Import a Studio project
+
+Use **Import project** in Studios or **Load save → Import Studio project** in the game. You can also press **Ctrl+O** or drop a project JSON file onto the editor or solo game. To share a project, click **Open folder** in Studios and send the saved JSON from your slot.
+
+Studios opens the project for editing. Save to keep a local copy. In the game, maps replace the current scene, themes and terrain apply to the current world, and add-ons equip for the session. Use **Ctrl+Z** to undo a world change. Imports are limited to 4 MB and disabled during co-op. Load your project before hosting a room.
+
+## Online co-op
+
+1. Both players open nightly.4. The host chooses an add-on pack, opens their workshop and selects **Multiplayer → Host online**. Older versions use a different room format.
+2. Select **Copy invitation** and send it privately to one friend. The invite expires after ten minutes of waiting or when the room closes. Anyone with the code can take the guest spot.
+3. The guest opens **Multiplayer**, presses **Ctrl+V** and chooses **Join workshop**. Both players can place, rotate, erase and throw parts. Each sees the other player's pointer.
+4. The host controls the shared camera, simulation, events, undo and saves. Choose **Leave** to end the session. The host keeps the changes and the guest returns to their own workshop.
+
+GitHub login is optional. Iroh tries a direct encrypted connection and can use [n0's rate-limited public test relays](https://docs.iroh.computer/add-a-relay) when needed. Peers may learn each other's IP addresses. Only invite people you trust. Relay capacity, firewalls and network conditions can affect this preview. Both testers can set `CUBE_RELAY_URL` to the same dedicated HTTPS Iroh relay before launch. There is no public GameLift fleet or matchmaking service.
+
+**Local play** works on a trusted private IPv4 network. **Host LAN** announces the port locally. **Find LAN** listens for up to five seconds and fills the first available address. Enter the host's six-digit PIN or paste their full LAN code. LAN traffic is unencrypted. Windows Firewall may prompt when hosting.
+
+## CPE command line
+
+Open **Open CPE Command Prompt.cmd** or run `cpe --shell` in the game folder. Try `help`, `status`, `verify` and `folder`. To change your own profile, run `unlock`, then `spring 22` and `infinite on`. Restart the game to apply changes. Use `lock` to restore defaults and `exit` to close. One-shot commands such as `cpe --verify` and `cpe -connect "." -cpeloader` also work.
+
+The `cpe` directory includes the original Python package and bridge tools, plus the Infinite solver source. Editing these reference files doesn't recompile the packaged executable.
 
 ## Settings and add-ons
 
@@ -21,7 +56,7 @@ Rooms support one host and one guest. The connection is direct and unencrypted. 
 
 ## Play
 
-Choose **The-Cube-Infinite-7.0.0-nightly.2-Setup.exe** or extract **The-Cube-Infinite-Spring-7.0.0-nightly.2-Portable.zip** in full to a new folder. Run **The Cube Infinite.exe**. The downloads are unsigned and Windows may display an unknown-publisher warning. Checksums are in **SHA256SUMS.txt**. The installation is separate from 6.x.
+Choose **The-Cube-Infinite-7.0.0-nightly.4-Setup.exe** or extract **The-Cube-Infinite-Spring-7.0.0-nightly.4-Portable.zip** in full to a new folder. Run **The Cube Infinite.exe**. The downloads are unsigned and Windows may display an unknown-publisher warning. Checksums are in **SHA256SUMS.txt**. The installation is separate from 6.x.
 
 1. Select **Build mode**. Press **6** for a spring pad and place it below an orb. Add a ramp with **5**, then press **R** to rotate the next piece.
 2. Press **Space** to run CPE 3.0 at 120 physics steps per second. Drag and throw a cube. Press **G** for zero gravity, reverse gravity, then normal gravity.

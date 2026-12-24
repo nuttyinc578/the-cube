@@ -6,7 +6,7 @@ import sys
 
 out = Path(sys.argv[1]) / "licenses"
 out.mkdir()
-for name in ("pymunk", "cffi", "pyinstaller", "pygame-ce"):
+for name in ("pymunk", "cffi", "pyinstaller", "pygame-ce", "iroh"):
     dist = distribution(name)
     for entry in dist.files:
         if "licenses/" in str(entry) and entry.locate().is_file():

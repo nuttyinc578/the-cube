@@ -2,17 +2,22 @@
 #include "art.hpp"
 #include "account.hpp"
 #include "addons.hpp"
+#include "hardware.hpp"
+#include "studios.hpp"
 #include <deque>
 #include <mmsystem.h>
 
 namespace game {
 using namespace art;
 using cpe::Kind;
-enum Page { Intro, Home, Play, Pause, Help, Account, Clear, Load, Custom, Settings, Packs, Lobby };
+enum Page { Intro, Home, Play, Pause, Help, Account, Clear, Load, Custom, Settings, Packs, Lobby, Compatibility, Studio };
 enum Action { Skip=1, Start, Construct, Movie, Login, Info, Quit, Infinity, GoBack, Connect, Cancel,
               Remember, Open, SignOut, Switch, VerifyAgain, Continue, Menu, Restart, Save, Restore, Mute,
-              Mode, Run, Undo, Redo, Center, Gravity, Confirm, EditConfig, Vault, Options, Mods, Multi, Host, Join, Leave, Display, Calm, Limit,
-              TogglePack, NextPack, NextItem, NextEvent, Reload, Folder, Jewel, Weather, Tool=100, ColorPick=200 };
+              Mode, Run, Undo, Redo, Center, Gravity, Confirm, EditConfig, Vault, Options, Mods, Multi, Host, Join, Leave, NetHost, CopyInvite, FindRoom, Display, Calm, Limit,
+              TogglePack, NextPack, NextItem, NextEvent, Reload, Folder, Jewel, Weather, Drive, Water,
+              Create, ProjectName, PrevSlot, NextSlot, ReadProject, WriteProject, TryProject, ProjectFolder, West, East,
+              ImportProject, NextType, BrowseProject, ApplyFile,
+              TabSelect=70, Adjust=80, Tool=100, ColorPick=200 };
 struct Hit{
     Action action;
     float x,y,w,h;
@@ -65,7 +70,7 @@ struct Game {
     addons::Pack shared;
     size_t pack=0,item=0,event=0;
     int role=0,request=0;
-    bool waiting=false,peerHere=false;
+    bool waiting=false,peerHere=false,online=false;
     float peerX=0,peerY=0;
     std::string code,status,output;
     json pending=json::array();
@@ -84,9 +89,23 @@ struct Game {
     }
     void reload(){
         library.reload(root,dir);
-        item=event=pack=0;jewel=false;
+        item=event=pack=0;jewel=temporaryPack=false;
     }
     Page page=Intro,back=Home;
+    Page beforeWarning=Home;
+    Action requested=Infinity;
+    Hardware hardware;
+    studios::Draft draft;
+    std::unique_ptr<studios::Project> incoming;
+    bool temporaryPack=false;
+    const bool editor;
+    fs::path settingsFile()const{return dir/(editor?"studios-settings.json":"settings.json");}
+    bool linkedAccount()const{return loader.intact&&!github.user.empty();}
+    void studioAction(Action a);
+    void studioScreen(Draw &d);
+    bool reviewed=false,askOnStart=false;
+    int anchor=0;
+    bool linking()const{return selection==cpe::StringTool||selection==cpe::AxleTool;}
     bool quit=false,build=false,paused=false,ready=false,paintDown=false,panDown=false;
     bool left=false,right=false,shift=false,savedIntro=false;
     double clock=0,start=0,accum=0,noticeEnd=0,prevCellX=-1e14;
@@ -95,17 +114,19 @@ struct Game {
     std::wstring notice;
     std::deque<cpe::State> undo,redo;
     std::vector<Hit> targets;
-    Game(fs::path install,fs::path folder,bool test=false):loader(install,folder),dir(folder),root(install){
+    Game(fs::path install,fs::path folder,bool test=false,bool studiosApp=false):
+        loader(install,folder),dir(folder),root(install),editor(studiosApp){
         reload();
         sound.testing=test;world.springSpeed=loader.cfg.spring;
         bool inf=loader.cfg.infinite;
         if(!test){
             try{
-                auto prefs=loader::read(dir/"settings.json",4096);
+                auto prefs=loader::read(settingsFile(),4096);
                 savedIntro=prefs.value("intro",false);
                 sound.muted=prefs.value("muted",false);
                 calm=prefs.value("calm",true);full=prefs.value("full",false);slow=prefs.value("slow",false);
                 enabled=prefs.value("enabled",true);
+                reviewed=prefs.value("infiniteReviewed",false);
                 for(size_t i=0;i<library.packs.size();i++)if(library.packs[i].name==prefs.value("pack",""))pack=i;
                 if(!library.packs.empty()){
                     auto &p=library.packs[pack];
@@ -116,21 +137,31 @@ struct Game {
             }catch(...){}
             if(loader.intact)github.start(true);
         }
-        world.starter(inf);
-        if(savedIntro)page=Home;
+        if(editor){
+            page=back=Account;
+            return;
+        }
+        askOnStart=inf&&!reviewed;
+        world.starter(inf&&reviewed);
+        if(savedIntro){page=Home;if(askOnStart)warning(Infinity);}
         else sound.play(0,true);
     }
     void message(wstring s){notice=std::move(s);noticeEnd=clock+2.6;}
     void prefs(){
         if(sound.testing)return;
-        try{loader::write(dir/"settings.json",{{"intro",savedIntro},{"muted",sound.muted},{"infinite",role?solo.infinite:world.state.infinite},
-            {"calm",calm},{"full",full},{"slow",slow},{"enabled",enabled},{"item",role==2?soloItem:item},{"event",role==2?soloEvent:event},
+        try{loader::write(settingsFile(),{{"intro",savedIntro},{"muted",sound.muted},{"infinite",role?solo.infinite:world.state.infinite},
+            {"infiniteReviewed",reviewed},{"calm",calm},{"full",full},{"slow",slow},{"enabled",enabled},{"item",role==2?soloItem:item},{"event",role==2?soloEvent:event},
             {"pack",pack<library.packs.size()?library.packs[pack].name:""}});}
         catch(...){message(L"Could not save preferences");}
     }
     void release(){up();paintDown=panDown=false;left=right=shift=false;prevCellX=-1e14;}
-    void change(Page next){release();world.second={};page=next;targets.clear();accum=0;}
-    void finishIntro(){sound.stop();savedIntro=true;change(Home);prefs();}
+    void change(Page next){release();anchor=0;world.second={};page=next;targets.clear();accum=0;}
+    void warning(Action intent){
+        hardware=inspectHardware(root);
+        requested=intent;beforeWarning=page;askOnStart=false;noticeEnd=0;
+        change(Compatibility);
+    }
+    void finishIntro(){sound.stop();savedIntro=true;change(Home);prefs();if(askOnStart)warning(Infinity);}
     void snapshot(){
         if(undo.size()==32)undo.pop_front();
         undo.push_back(world.state);redo.clear();
@@ -138,11 +169,13 @@ struct Game {
     void history(bool forward){
         auto &from=forward?redo:undo,&to=forward?undo:redo;
         if(from.empty()){message(forward?L"Nothing to redo":L"Nothing to undo");return;}
-        release();to.push_back(world.state);world.reset(std::move(from.back()));from.pop_back();
-        if(role==1)world.mode(true);
+        release();anchor=0;to.push_back(world.state);world.reset(std::move(from.back()));from.pop_back();
+        if(role==1||editor)world.mode(true);
+        if(!world.state.infinite&&selection>=cpe::Wheel)selection=0;
         message(forward?L"Redone":L"Undone");
     }
     void save(){
+        if(editor){draft.tab=studios::Maps;act(Create);return;}
         try{
             auto file=dir/"workshop.json";
             if(fs::exists(file)){
@@ -156,20 +189,118 @@ struct Game {
     void load(){
         try{
             auto state=cpe::State::parse(loader::read(dir/"workshop.json"));
+            if(editor)state.infinite=true;
+            if(state.infinite&&!reviewed){warning(Confirm);return;}
             snapshot();world.reset(std::move(state));paused=true;build=false;ready=true;
-            change(Play);message(L"Workshop restored   /   Space to play");
+            selection=0;jewel=false;
+            change(Play);message(editor?L"Copy imported   /   Save as a map to keep your edits":L"Workshop restored   /   Space to play");
         }catch(...){message(L"No readable workshop. Current world kept.");}
+    }
+    bool acceptsProject()const{
+        if(role)return false;
+        if(editor)return linkedAccount()&&(page==Studio||page==Play);
+        return page==Home||page==Play||page==Load||page==Pause;
+    }
+    void applyFile(){
+        if(!incoming||!acceptsProject())return;
+        auto p=std::move(incoming);
+        if(editor){
+            if(page==Play)draft.start(world.state);
+            draft.tab=p->tab;
+            draft.names[p->tab]=p->name;
+            for(int i=0;i<8&&fs::exists(draft.path(dir));i++)draft.shiftSlot(dir,true);
+            draft.inspect(dir);
+            if(p->tab==studios::Themes)draft.theme=p->theme;
+            if(p->tab==studios::Terrain){draft.land=std::move(p->land);draft.center=p->center;}
+            if(p->tab==studios::Addons)draft.part=p->part;
+            if(p->tab==studios::Maps){
+                snapshot();world.reset(std::move(p->map));draft.start(world.state);
+            }
+            change(Studio);message(L"Imported "+account::wide(p->name)+L"   /   Save to keep a copy");
+            return;
+        }
+        bool addon=p->tab==studios::Addons;
+        if(addon){
+            auto imported=p->part.pack(p->name);
+            if(temporaryPack)library.packs.back()=std::move(imported);
+            else library.packs.push_back(std::move(imported));
+            temporaryPack=enabled=true;pack=library.packs.size()-1;item=event=0;
+        }else{
+            snapshot();
+            if(p->tab==studios::Maps)world.reset(std::move(p->map));
+            else{
+                world.mode(true);
+                if(p->tab==studios::Themes)world.state.theme=p->theme;
+                if(p->tab==studios::Terrain){world.reshape(p->land);world.pan(double(p->center));}
+            }
+        }
+        build=ready=true;paused=false;jewel=addon;selection=rotation=0;
+        change(Play);
+        message(account::wide(p->name)+(addon?L"   /   Session add-on   /   Click to place":L"   /   Ctrl+Z to undo"));
+    }
+    void openProject(const fs::path &path,bool localSlot=false){
+        if(!acceptsProject()){message(L"Open a solo workshop or sign in to Studios first");return;}
+        if(path.empty())return;
+        try{
+            auto p=std::make_unique<studios::Project>(studios::Project::read(path));
+            if(localSlot)addons::require(p->tab==draft.tab);
+            incoming=std::move(p);
+            if(!editor&&!world.state.infinite&&incoming->tab!=studios::Addons){warning(ApplyFile);return;}
+            applyFile();
+        }catch(...){incoming.reset();message(L"Invalid Studio project. Choose a project JSON up to 4 MB.");}
     }
     double wx()const{return world.state.camera+(mx-640)/40.;}
     float wy()const{return my/40;}
+    void linkPart(int id){
+        auto &s=world.state;
+        if(!id){message(L"Click a part to connect it");return;}
+        if(!anchor||!s.pieces.count(anchor)){anchor=id;return;}
+        int first=anchor;
+        anchor=0;
+        if(first==id)return;
+        if(!s.canJoin(first,id)){message(L"Pick two unconnected parts, at least one movable");return;}
+        bool axle=selection==cpe::AxleTool;
+        auto l=s.joint(first,id,axle);
+        float gap=std::hypot(l.u,l.v);
+        if(gap<.05f||gap>(axle?3.f:12.f)){
+            message(axle?L"Move the parts within 3 m":L"Strings reach up to 12 m");return;
+        }
+        snapshot();s.links.push_back(l);
+    }
+    void buggy(double x,float y){
+        auto &s=world.state;
+        if(!world.roomFor(3)||s.links.size()+2>cpe::maxObjects){
+            message(L"Not enough room for a buggy");return;
+        }
+        y=std::min(y,std::min(s.floorAt(x-1),s.floorAt(x+1))-1.5f);
+        if(world.at(x,y)||world.at(x-1,y+.75f)||world.at(x+1,y+.75f)){
+            message(L"Choose an open spot for the buggy");return;
+        }
+        snapshot();
+        focus=world.add({cpe::Beam,x,y,0,0,0,0,color});
+        for(int side:{-1,1}){
+            int wheel=world.add({cpe::Wheel,x+side,y+.75f,0,0,0,0,color});
+            s.links.push_back(s.joint(focus,wheel,true));
+        }
+        message(L"Space to run    /    W to drive    /    F to follow");
+    }
     void place(bool erase,bool first){
         if(my<74||my>=620||mx<0||mx>=1280)return;
+        if(world.state.infinite&&build&&my<146)return;
         if(my<146&&(mx<282||mx>858))return;
         int id=world.at(wx(),wy());
         if(erase||selection==cpe::Eraser){
+            anchor=0;
             if(id){if(first||prevCellX==-1e14)snapshot();prevCellX=wx();world.erase(id);world.burst(wx(),wy(),color,7);}
+            else if(int i=world.linkAt(wx(),wy());i>=0){
+                if(first||prevCellX==-1e14)snapshot();
+                prevCellX=wx();world.state.links.erase(world.state.links.begin()+i);
+            }
             return;
         }
+        if(selection>=cpe::Wheel&&(!world.state.infinite||!build))return;
+        if(linking()){if(first)linkPart(id);return;}
+        if(selection==cpe::Buggy){if(first)buggy(std::round(wx()*2)/2,std::round(wy()*2)/2);return;}
         Kind kind=Kind(selection);
         auto s=cpe::shapes[kind];
         if(jewel&&shape())s.w=s.h=shape()->radius*2;
@@ -190,9 +321,21 @@ struct Game {
     void click(float x,float y,int button){
         mx=x;my=y;
         if(button==0)for(auto h:targets)if(h.contains(x,y)){act(h.action);return;}
+        if(page==Studio&&linkedAccount()&&draft.canvas(x,y)&&button!=2){
+            draft.typing=draft.overwrite=false;draft.sculpting=true;draft.erase=button==1;
+            if(!draft.sculpt(x,y))message(L"512 terrain points in use. Right-click to reset points.");
+            return;
+        }
         if(page!=Play||my>=620||my<74)return;
+        if(world.state.infinite&&build&&my<146)return;
         if(role==2){
             if(button==2)return;
+            if(linking()&&button==0){
+                int id=world.at(wx(),wy());
+                if(!id||!anchor||anchor==id){anchor=anchor==id?0:id;return;}
+                sendEdit(0);anchor=0;return;
+            }
+            anchor=0;
             paintDown=true;sendEdit(button);return;
         }
         if(button==2){panDown=true;prevPan=mx;world.follow=0;return;}
@@ -203,10 +346,11 @@ struct Game {
             if(!paused)world.grab(id,wx(),wy());
             return;
         }
-        paintDown=build;place(false,true);
+        paintDown=build&&!linking()&&selection!=cpe::Buggy;place(false,true);
     }
     void move(float x,float y){
         mx=x;my=y;
+        if(page==Studio&&draft.sculpting&&linkedAccount())draft.sculpt(x,y);
         if(page!=Play)return;
         if(role==2){if(paintDown)sendEdit(3);return;}
         if(panDown){world.pan(world.state.camera+(prevPan-mx)/40);prevPan=mx;}
@@ -214,6 +358,7 @@ struct Game {
         else if(world.hand.id)world.drag(wx(),wy());
     }
     void up(){
+        draft.sculpting=false;
         if(role==2&&paintDown)sendEdit(4);
         world.release();paintDown=panDown=false;prevCellX=-1e14;}
     void weather(){
@@ -232,21 +377,63 @@ struct Game {
     void disconnect();
     std::string transmit();
     void receive(const std::string &data);
-    void act(Action a){
+    void act(Action a,bool confirmed=false){
+        if(page==Compatibility){
+            if(a==GoBack){incoming.reset();change(beforeWarning);return;}
+            if(a!=Confirm)return;
+            reviewed=true;change(beforeWarning);prefs();act(requested,true);return;
+        }
+        if(a==ApplyFile&&confirmed){applyFile();return;}
+        if(a==BrowseProject&&acceptsProject()){
+            release();
+            if(!sound.testing)try{openProject(studios::chooseProject());}
+                catch(...){message(L"File picker unavailable. Drop a project here instead.");}
+            return;
+        }
+        if(editor){
+            if(page==Account&&a==GoBack){github.cancel();quit=true;return;}
+            if(page!=Account&&!linkedAccount()){change(Account);return;}
+            if(a==Infinity||a==Multi||a==Movie||a==EditConfig)return;
+            if(a==Menu)a=Create;
+        }
+        if(page==Studio){studioAction(a);return;}
+        if(a==Create){
+            if(!editor||!linkedAccount()||role)return;
+            if(!reviewed&&!confirmed){warning(Create);return;}
+            world.mode(true);draft.start(world.state);draft.inspect(dir);
+            change(Studio);return;
+        }
+        if(page==Load&&!editor&&!role){
+            if(a==NextType){
+                draft.tab=draft.tab==studios::Maps?studios::Themes:
+                          draft.tab==studios::Themes?studios::Terrain:studios::Maps;
+                draft.inspect(dir);return;
+            }
+            if(a==PrevSlot||a==NextSlot){draft.shiftSlot(dir,a==NextSlot);return;}
+            if(a==ImportProject){openProject(draft.path(dir),true);return;}
+        }
         if(role&&a==Menu){request=3;return;}
         if(role&&(a==Infinity||a==Restore||a==Restart||a==Mods||a==Options||a==EditConfig)){
             message(L"Leave multiplayer to change the workshop setup");return;
         }
-        if(role==2&&(a==Mode||a==Run||a==Gravity||a==Undo||a==Redo||a==Center||a==Vault||a==Save||a==Weather)){
+        if(role==2&&(a==Mode||a==Run||a==Gravity||a==Undo||a==Redo||a==Center||a==Vault||a==Save||a==Weather||a==Drive||a==Water)){
             message(L"The host controls the simulation and saves");return;
         }
+        if((a==Infinity&&!world.state.infinite&&!confirmed)||
+           (!reviewed&&(a==Host||a==Join||a==NetHost))){
+            warning(a);return;
+        }
         if(a==Jewel){
+            anchor=0;
             if(shape()){selection=0;jewel=true;rotation=0;}
             return;
         }
         if(a>=ColorPick){color=int(a)-ColorPick;return;}
         if(a>=Tool){
-            jewel=false;selection=int(a)-Tool;
+            if(int(a)-Tool>=cpe::Wheel&&(!world.state.infinite||(role==2&&!build))){
+                message(role==2?L"Ask the host to enter Build mode":L"Enable Infinite Mode in Settings first");return;
+            }
+            anchor=0;jewel=false;selection=int(a)-Tool;
             if(role!=2&&selection>=cpe::Deck&&!build){build=true;world.release();world.follow=0;}
             rotation=0;return;
         }
@@ -254,6 +441,9 @@ struct Game {
         switch(a){
         case Multi:back=page;code.clear();status.clear();change(Lobby);break;
         case Host:case Join:if(!waiting)request=a==Host?1:2;break;
+        case NetHost:if(!waiting)request=4;break;
+        case CopyInvite:if(waiting&&!code.empty())request=5;break;
+        case FindRoom:if(!waiting)request=6;break;
         case Leave:request=3;break;
         case Options:back=page;change(Settings);break;
         case Mods:back=page;change(Packs);break;
@@ -298,16 +488,25 @@ struct Game {
         case Continue:change(Play);break;
         case Menu:change(Home);break;
         case Restart:back=page;change(Clear);break;
-        case Restore:back=page;change(Load);break;
+        case Restore:
+            if(!editor){draft.tab=studios::Maps;draft.inspect(dir);}
+            back=page;change(Load);break;
         case EditConfig:back=page;change(Custom);break;
         case Confirm:
             if(page==Load)load();
             else if(page==Custom){
-                try{loader.configure(!loader.custom);world.springSpeed=loader.cfg.spring;
+                try{
+                    if(!loader.custom&&!reviewed){
+                        auto file=dir/"physics.json";
+                        if(!fs::exists(file)||loader::parse(loader::read(file,4096)).infinite){warning(Confirm);return;}
+                    }
+                    loader.configure(!loader.custom);world.springSpeed=loader.cfg.spring;
+                    selection=0;anchor=0;
                     world.mode(loader.cfg.infinite);change(back);message(loader.custom?L"Custom physics loaded":L"Bundled physics restored");}
                 catch(...){message(L"Profile invalid or unavailable. Kept current settings.");}
             }else if(page==Clear){
                 snapshot();cpe::State empty;empty.infinite=world.state.infinite;empty.camera=world.state.camera;
+                empty.theme=world.state.theme;empty.terrain=world.state.terrain;
                 world.reset(empty);change(Play);build=true;paused=false;ready=true;message(L"Empty workshop   /   Ctrl+Z to undo");
             }
             break;
@@ -319,12 +518,23 @@ struct Game {
         case Save:save();break;
         case Mute:sound.stop();sound.muted=!sound.muted;prefs();break;
         case Infinity:
-            release();world.mode(!world.state.infinite);prefs();
-            message(world.state.infinite?L"CPE Infinite enabled   /   A and D to explore":L"Home arena   /   Distant parts kept");break;
-        case Mode:world.second={};build=!build;up();world.follow=0;
+            release();anchor=0;if(selection>=cpe::Wheel)selection=0;
+            world.mode(!world.state.infinite);prefs();
+            message(world.state.infinite?L"Infinite Mode on    /    B to build    /    A and D to explore":L"Home arena   /   Distant parts kept");break;
+        case Drive:
+            if(world.state.infinite)world.state.drive=world.state.drive==0?1:world.state.drive==1?-1:0;
+            break;
+        case Water:
+            if(world.state.infinite){
+                snapshot();
+                auto &depth=world.state.terrain.depth;
+                depth=depth>=8?0:(depth/2+1)*2;
+            }else message(L"Enable Infinite Mode for water physics");
+            break;
+        case Mode:anchor=0;world.second={};build=!build;up();world.follow=0;
             if(!build){paused=false;if(selection>=cpe::Deck)selection=0;}
             break;
-        case Run:world.second={};up();if(build){build=false;paused=false;if(selection>=cpe::Deck)selection=0;}else paused=!paused;break;
+        case Run:anchor=0;world.second={};up();if(build){build=false;paused=false;if(selection>=cpe::Deck)selection=0;}else paused=!paused;break;
         case Undo:history(false);break;
         case Redo:history(true);break;
         case Center:world.follow=0;world.pan(16);break;
@@ -333,11 +543,34 @@ struct Game {
         }
     }
     void key(int k,bool ctrl=false){
+        if(ctrl&&k=='O'&&acceptsProject()){act(BrowseProject);return;}
+        if(page==Studio){
+            if(draft.typing){
+                if(k==VK_ESCAPE||k==VK_RETURN)draft.typing=false;
+                if(k==VK_BACK){
+                    auto &name=draft.names[draft.tab];
+                    if(draft.replace)name.clear();
+                    else if(!name.empty())name.pop_back();
+                    draft.replace=false;
+                }
+            }else if(k==VK_ESCAPE)act(GoBack);
+            else if(ctrl&&k=='S')act(WriteProject);
+            return;
+        }
+        if(page==Compatibility){
+            if(k==VK_ESCAPE)act(GoBack);
+            if(k==VK_RETURN)act(Confirm);
+            return;
+        }
         if(page==Intro){if(k==VK_ESCAPE||k==VK_RETURN||k==VK_SPACE)act(Skip);return;}
+        if(editor&&page==Account&&linkedAccount()&&k==VK_RETURN){act(Create);return;}
         if(k==VK_F11){act(Display);return;}
+        if(page==Lobby&&ctrl&&k=='C'){act(CopyInvite);return;}
         if(page==Lobby&&k==VK_RETURN){act(Join);return;}
         if(k=='M'){act(Mute);return;}
         if(k==VK_ESCAPE){
+            if(page==Play&&anchor){anchor=0;return;}
+            if(page==Play&&editor){act(Create);return;}
             if(page==Play)change(Pause);
             else if(page==Pause)act(Continue);
             else if(page!=Home)act(GoBack);
@@ -359,6 +592,12 @@ struct Game {
         if(ctrl){if(k=='S')act(Save);if(k=='L')act(Restore);if(k=='Z')act(Undo);if(k=='Y')act(Redo);return;}
         if(k>='1'&&k<='7'){act(Action(Tool+k-'1'));return;}
         if(k=='8')act(Jewel);
+        if(k=='9')act(Action(Tool+int(cpe::Wheel)));
+        if(k=='J')act(Action(Tool+int(cpe::StringTool)));
+        if(k=='K')act(Action(Tool+int(cpe::AxleTool)));
+        if(k=='L')act(Action(Tool+int(cpe::Buggy)));
+        if(k=='W')act(Drive);
+        if(k=='U')act(Water);
         if(k=='T')act(Weather);
         if(k=='B')act(Mode);
         if(k==VK_SPACE)act(Run);
@@ -374,7 +613,7 @@ struct Game {
         if(k==VK_HOME)act(Center);
         if(k=='H'||k==VK_F1)act(Info);
         if(k=='F'){
-            if(!world.state.infinite)act(Infinity);
+            if(!world.state.infinite){act(Infinity);return;}
             int id=world.at(wx(),wy()); if(!id)id=focus;
             if(world.follow)world.follow=0;
             else if(world.state.pieces.count(id)&&!cpe::shapes[world.state.pieces.at(id).kind].fixed){
@@ -388,6 +627,7 @@ struct Game {
     }
     void tick(double dt){
         clock+=dt;github.update();
+        if(editor&&page!=Account&&!linkedAccount())change(Account);
         if(page==Intro&&clock-start>=11)finishIntro();
         if(page!=Play)return;
         if(role==2)return;
@@ -409,6 +649,95 @@ struct Game {
     void sandbox(Draw &d,float t);
     void panel(Draw &d);
     void button(Draw &d,Action a,float x,float y,float w,float h,const wstring &s,C c=deep,C fg=paper,float size=17);
-    void artboard(Draw &d,int which);
+    void artboard(Draw &d,int which,cpe::Theme theme={});
 };
+
+inline void Game::studioAction(Action a){
+    using namespace studios;
+    if(!editor||!linkedAccount()||role){change(Account);return;}
+    if(a==GoBack){quit=true;return;}
+    if(a==Login){change(Account);return;}
+    auto &s=draft;
+    if(a!=WriteProject)s.overwrite=false;
+    s.typing=a==ProjectName;
+    if(s.typing){s.replace=true;return;}
+    if(a>=TabSelect&&a<TabSelect+4){
+        s.tab=Tab(a-TabSelect);s.inspect(dir);return;
+    }
+    if(a>=Adjust&&a<Adjust+10){s.adjust((a-Adjust)/2,(a-Adjust)%2?1:-1);return;}
+    if(a==PrevSlot||a==NextSlot){
+        s.shiftSlot(dir,a==NextSlot);return;
+    }
+    if(a==West||a==East){
+        s.center=std::clamp<int64_t>(s.center+(a==West?-16:16),-1000000000000LL,1000000000000LL);
+        return;
+    }
+    auto path=s.path(dir);
+    try{
+        if(a==ProjectFolder){
+            auto folder=path.parent_path();
+            fs::create_directories(folder);
+            addons::require(!loader::linked(folder));
+            if(!sound.testing)ShellExecuteW(nullptr,L"open",folder.c_str(),nullptr,nullptr,SW_SHOWNORMAL);
+            return;
+        }
+        if(a==ReadProject){
+            if(!fs::exists(path)){message(L"Empty slot. Save a project here first.");return;}
+            auto f=s.file(dir);
+            auto &data=f.at("content");
+            if(s.tab==Themes)s.theme=cpe::Theme::parse(data);
+            if(s.tab==Terrain){
+                auto land=cpe::Terrain::parse(data);
+                auto center=data.value("center",int64_t(52));
+                addons::require(center>=-1000000000000LL&&center<=1000000000000LL&&center%2==0);
+                s.land=std::move(land);s.center=center;
+            }
+            if(s.tab==Addons)s.part=Shape::parse(data);
+            if(s.tab==Maps){
+                auto next=cpe::State::parse(data);addons::require(next.infinite);
+                snapshot();world.reset(std::move(next));
+            }
+            s.names[s.tab]=addons::title(f);
+            if(s.tab!=Maps){message(L"Project loaded into preview");return;}
+        }else if(a==WriteProject){
+            auto &name=s.names[s.tab];
+            while(!name.empty()&&name.back()==' ')name.pop_back();
+            if(name.empty()){message(L"Give your project a name");return;}
+            std::string previous;
+            if(fs::exists(path)){
+                previous=addons::title(s.file(dir));
+                if(!s.overwrite||previous!=s.saved){
+                    s.saved=previous;s.overwrite=true;return;
+                }
+            }
+            s.overwrite=false;
+            if(s.tab==Addons){
+                for(auto &p:library.packs)if(name==p.name&&name!=previous){
+                    message(L"An add-on already uses that name");return;
+                }
+            }
+            auto f=s.project(world.state);
+            if(f.dump().size()>4194304){message(L"This map exceeds the 4 MB project limit");return;}
+            loader::write(path,f);
+            s.saved=name;
+            if(s.tab==Addons){
+                reload();
+                while(pack<library.packs.size()&&library.packs[pack].name!=name)pack++;
+                if(pack==library.packs.size()){
+                    pack=0;message(L"Saved. Check the add-ons folder and pack limit.");return;
+                }
+                enabled=true;prefs();
+            }
+        }else if(a!=TryProject||s.tab==Addons)return;
+        if(s.tab==Themes){snapshot();world.state.theme=s.theme;}
+        if(s.tab==Terrain){snapshot();world.reshape(s.land);world.pan(double(s.center));}
+        ready=build=true;paused=false;selection=0;rotation=0;
+        jewel=s.tab==Addons;
+        change(Play);
+        message(s.tab==Maps&&a==ReadProject?L"Map opened   /   Ctrl+Z to undo":
+                jewel?L"Pack active   /   Click to place   /   Space then T for event":
+                a==WriteProject?L"Project saved   /   Esc to return to the editor":
+                L"Build mode   /   Esc to return to the editor");
+    }catch(...){message(L"Could not read or write this project. Check the slot.");}
+}
 }

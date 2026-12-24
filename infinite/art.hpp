@@ -14,6 +14,10 @@ using P=PointF;
 using C=unsigned;
 constexpr C ink=0x142b39,deep=0x102331,paper=0xfffdf2,green=0xbff780, teal=0x126558;
 constexpr C paint[]={0x6ee2ab,0xff9075,0x63c6ed,0xffd75d,0xbba0ff,0xff95bd};
+constexpr C skies[]={0x61c6e0,0xfba98c,0x6964a9,0x74dcae,0x28558b,0xe797c7};
+constexpr C lights[]={0xfff5d4,0xffcf91,0xfebcc4,0xadffe1,0x8cc0ed,0xe8cfff};
+constexpr C meadows[]={0x90d05e,0xf4b950,0xff8c9f,0x38daaf,0x8dcbed,0xc39dfd};
+constexpr C lakes[]={0x058cc8,0xdc7137,0xd74886,0x019f90,0x3152ac,0x8661ce};
 constexpr float pi=cpe::pi;
 inline Color rgb(C c,int a=255){return Color(BYTE(std::clamp(a,0,255)),BYTE(c>>16),BYTE(c>>8),BYTE(c));}
 inline C tint(C a,C b,float k){
@@ -97,11 +101,10 @@ struct Draw {
             for(int j=0;j<6;j++)disk(xx+3*s*std::sin(float(j)),yy+j*6*s,(7-j)*s,0xf894ad,228,.86f);
         }
     }
-    void landscape(bool home,int biome){
+    void landscape(bool home,int biome,cpe::Theme theme={}){
         rng.seed(71366+biome);
-        C skies[]={0x61c6e0,0xfba98c,0x6964a9};
-        C lights[]={0xfff5d4,0xffefbb,0xfebcc4};
-        grad(0,0,1280,540,skies[biome],lights[biome]);
+        C sky=skies[theme.sky?theme.sky:biome];
+        grad(0,0,1280,540,sky,lights[theme.light?theme.light:biome]);
         float sun=home?792:830;
         for(int i=12;i>0;i--)disk(sun,218,63+13.f*i,0xffefad,10);
         disk(sun,218,68,0xfffcd9);
@@ -118,7 +121,7 @@ struct Draw {
                 float ny=292+layer*58+rnd(83)+38*std::sin(x*.011f+layer);
                 if(x<-160)y=ny;
                 float px=x+step*.45f,py=std::min(y,ny)-rnd(layer<2?92.f:24.f);
-                auto color=tint(colors[layer],skies[biome],biome?.32f:.06f);
+                auto color=tint(colors[layer],sky,biome||theme.sky?.32f:.06f);
                 poly({{x-1,y},{px,py},{x+step+1,ny},{x+step+1,640},{x-1,640}},color);
                 if(layer<=1){
                     poly({{x-1,y},{px,py},{px-12,py+51},{x+6,y+53}},0xfef9df,87);
@@ -249,13 +252,98 @@ struct Draw {
         }
         star(x,y,r*.38f,paper,alpha);
     }
+    void hills(const cpe::State &s){
+        double camera=s.camera;
+        C grass=meadows[s.theme.grass];
+        int64_t first=int64_t(std::floor((camera-16)/2))*2;
+        for(int64_t n=first;n<=first+32;n+=2){
+            float x=640+float(n-camera)*40,y=float(s.terrain.node(n)*40);
+            float z=float(s.terrain.node(n+2)*40);
+            if(y==620&&z==620&&!s.theme.grass)continue;
+            C stone=tint(0x1b5557,0x368674,float(cpe::noise(n)));
+            poly({{x-1,y},{x+81,z},{x+81,635},{x-1,635}},0x215752);
+            poly({{x,y},{x+80,z},{x+57,z+46},{x+20,y+72}},stone);
+            poly({{x+20,y+72},{x+57,z+46},{x+42,z+96}},0x164854,120);
+            line(x,y+10,x+80,z+10,16,tint(grass,deep,.4f));
+            line(x,y+5,x+80,z+5,10,grass);
+            line(x,y,x+80,z,3,tint(grass,paper,.48f));
+            for(int j=0;j<6;j++){
+                float t=(j+.5f)/6,px=x+80*t,py=y+(z-y)*t;
+                float h=3+6*float(cpe::noise(n*3+j));
+                line(px-2,py+2,px-4,py-h,2,grass);
+                line(px,py+2,px+3,py-4,2,tint(grass,paper,.5f));
+                if(h>7.2f){
+                    disk(px-4,py-h,3.6f,j%2?paper:0xffb3ca);
+                    disk(px-4,py-h,1.6f,0xffb22d);
+                }
+            }
+        }
+    }
+    void water(const cpe::State &s,float t){
+        if(!s.infinite||!s.terrain.depth)return;
+        float level=s.terrain.surface()*40;
+        C water=lakes[s.theme.water];
+        // Clip the lake to the very same segments used by the contact solver.
+        std::vector<P> bed;
+        int64_t start=int64_t(std::floor((s.camera-16)/2))*2;
+        bed.emplace_back(640+float(start-s.camera)*40,0);
+        for(int i=0;i<=17;i++){
+            auto n=start+2*i;
+            bed.emplace_back(640+float(n-s.camera)*40,float(s.terrain.node(n))*40);
+        }
+        bed.emplace_back(bed.back().X,0);
+        GraphicsPath path;path.AddPolygon(bed.data(),int(bed.size()));
+        auto saved=g.Save();g.SetClip(&path,CombineModeIntersect);
+        grad(0,level,1280,625-level,water,tint(water,deep,.45f),105,185);
+        float scroll=float(std::fmod(s.camera*40,160.));
+        for(int i=0;i<4*s.terrain.depth;i++){
+            float y=level+8+10*i,offset=std::fmod(i*53+t*(12+40*s.terrain.flow)-scroll,160.f);
+            for(float x=offset-160;x<1280;x+=160)
+                line(x,y,x+12+7*(i%6),y,1.8f,0xe1ffff,82);
+        }
+        line(0,level+3,1280,level+3,5,water,210);
+        line(0,level,1280,level,2.5f,0xeeffff);
+        for(auto &[id,p]:s.pieces){
+            if(std::abs(p.x-s.camera)>17||cpe::shapes[p.kind].fixed||std::abs(p.y*40-level)>32)continue;
+            float x=640+float(p.x-s.camera)*40;
+            float wake=std::min(14.f,std::abs(p.vy)*1.8f+std::abs(p.vx)*.8f);
+            for(int sign:{-1,1}){
+                line(x+sign*13,level+1,x+sign*(28+wake),level+1-wake*.35f,3,paper,215);
+                if(wake>4)disk(x+sign*31,level-wake,2.5f,paper,190);
+            }
+        }
+        g.Restore(saved);
+    }
+    void connection(const cpe::Link &l,const cpe::Part &a,const cpe::Part &b,double camera){
+        float x=640+float(a.x-camera)*40,y=a.y*40,X=640+float(b.x-camera)*40,Y=b.y*40;
+        if(l.axle){
+            line(x,y,X,Y,12,ink);line(x,y,X,Y,7,0xb7d7da);
+            return;
+        }
+        float drop=cpe::sag(l,a,b)*40;
+        auto stroke=[&](float width,C c){
+            Pen pen(rgb(c),width);
+            g.DrawBezier(&pen,x,y,x+(X-x)/3,y+(Y-y+4*drop)/3,
+                         X-(X-x)/3,Y+(y-Y+4*drop)/3,X,Y);
+        };
+        stroke(6,ink);stroke(3,0xffd670);
+    }
     void piece(cpe::Kind k,int tintId,float x,float y,float angle,int alpha=255,float scale=1){
-        if(k==cpe::Eraser)return;
+        if(k==cpe::Eraser||k>cpe::Wheel)return;
         auto saved=g.Save();g.TranslateTransform(x,y);g.RotateTransform(angle*57.29578f);
         g.ScaleTransform(scale,scale);
         auto s=cpe::shapes[k];float w=s.w*40-2,h=s.h*40-2;
         C c=paint[tintId];
-        if(k==cpe::Orb){
+        if(k==cpe::Wheel){
+            disk(0,0,30,ink,alpha);ring(0,0,26,3,0x435964,alpha);
+            disk(0,0,21,tint(c,ink,.7f),alpha);ring(0,0,20,3,c,alpha);
+            for(int i=0;i<6;i++){
+                float a=i*pi/3;
+                line(0,0,19*std::cos(a),19*std::sin(a),4,c,alpha);
+            }
+            arc(0,0,26,-40,40,3,paper,alpha);
+            disk(0,0,8,ink,alpha);disk(0,0,5,paper,alpha);
+        }else if(k==cpe::Orb){
             disk(0,0,19,ink,alpha);disk(0,0,17,tint(c,ink,.25f),alpha);disk(-1,-3,14,c,alpha);
             disk(-6,-8,4,paper,alpha*.86f);ring(0,0,15,1,paper,alpha*.52f);
         }else{

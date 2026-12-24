@@ -9,6 +9,186 @@ inline void picture(Game &game,const fs::path &dir,const wchar_t *name){
     auto file=dir/name;
     check(bmp.Save(file.c_str(),&encoder,nullptr)==Ok && fs::file_size(file)>8000,"Scene render failed");
 }
+inline void infiniteTests(const fs::path &dir,std::ofstream &report){
+    Game g(loader::root(),dir/"studio-data",true);
+    auto &w=g.world;
+    g.key(VK_ESCAPE);g.key('S');
+    picture(g,dir,L"mode.png");
+    g.click(550,470,0);
+    check(g.page==Compatibility&&!w.state.infinite,"Warning before settings toggle");
+    g.key(VK_ESCAPE);
+    check(g.page==Settings&&!w.state.infinite,"Cancel from settings");
+    g.act(Infinity);g.act(Confirm);
+    check(g.page==Settings&&w.state.infinite,"Confirm from settings");
+    g.act(GoBack);g.act(Construct);
+    cpe::State blank;blank.infinite=true;w.reset(blank);
+    auto click=[&](int x,int y){g.click(float(x),float(y),0);g.up();};
+    g.key('L');click(440,380);
+    check(w.state.pieces.size()==3&&w.state.links.size()==2,"Buggy assembly");
+    int chassis=g.focus;
+    g.key('4');click(920,200);
+    g.key('2');click(1040,360);
+    g.key('J');click(920,200);click(1040,360);
+    check(w.state.links.size()==3&&w.state.links.back().u==5,"String construction");
+    g.key('9');click(240,360);g.key('3');click(200,300);
+    g.key('K');click(240,360);click(200,300);
+    check(w.state.links.size()==4&&w.state.links.back().axle,"Manual axle");
+    g.click(240,360,1);
+    check(w.state.links.size()==3,"Orphan link after erase");
+    g.history(false);check(w.state.links.size()==4,"Undo restored links");
+    g.noticeEnd=0;g.move(0,0);picture(g,dir,L"contraptions.png");
+    g.key(VK_SPACE);
+    for(int i=0;i<210;i++)w.step();
+    auto &orb=w.state.pieces.at(5);
+    check(std::hypot(orb.x-23,orb.y-5)<5.12&&orb.y>9,"String constraint");
+    g.key('W');w.follow=chassis;
+    for(int i=0;i<160;i++)w.step();
+    auto &body=w.state.pieces.at(chassis);
+    check(body.x>16,"Wheel drive");
+    for(int id:{2,3}){
+        auto &wheel=w.state.pieces.at(id);
+        check(std::abs(std::hypot(body.x-wheel.x,body.y-wheel.y)-1.25)<.08,"Wheel pivot separation");
+    }
+    g.save();auto saved=w.state.dump();w.reset(blank);g.load();
+    check(saved==w.state.dump(),"Rig round trip");
+    auto bad=saved;bad["links"][0][1]=2000;
+    bool denied=false;
+    try{cpe::State::parse(bad);}catch(...){denied=true;}
+    check(denied,"Invalid endpoint");
+    auto old=blank.dump();
+    for(auto key:{"terrain","theme","links","drive"})old.erase(key);
+    check(cpe::State::parse(old).terrain.depth==0,"Legacy dry saves");
+    w.reset(blank);w.pan(-3080000048.25);
+    auto x=w.state.camera;float ground=w.state.floorAt(x);
+    check(ground<15.5&&w.state.floorAt(x+6)!=ground,"Terrain variation");
+    int id=w.add({cpe::Wheel,x,5});
+    for(int i=0;i<210;i++)w.step();
+    auto &wheel=w.state.pieces.at(id);
+    check(std::abs(wheel.y+.75-w.state.floorAt(wheel.x))<.13,"Terrain contact");
+    w.pan(2e8);w.step();w.pan(x);
+    check(w.state.floorAt(x)==ground,"Terrain changed on return");
+    w.reset(blank);g.key('U');g.key('U');
+    w.state.terrain.flow=2;
+    int light=w.add({cpe::Cube,7,7});
+    int heavy=w.add({cpe::Cube,23,7,0,0,0,0,0,{6,.6f,3,0x6677dd}});
+    for(int i=0;i<480;i++)w.step();
+    auto &floating=w.state.pieces.at(light);
+    check(std::abs(floating.y-11.625)<.2&&floating.x>10,"Water buoyancy and current");
+    check(w.state.pieces.at(heavy).y>14.5,"Dense shape should sink");
+    w.mode(false);w.step();
+    check(w.state.pieces.at(light).vy>0,"Water in classic mode");
+    w.mode(true);w.pan(47);g.act(Construct);
+    g.key('L');click(420,300);g.key('4');click(880,214);
+    g.key('2');click(960,396);g.key('J');click(880,220);click(960,400);
+    g.noticeEnd=0;g.move(0,0);picture(g,dir,L"water.png");
+    report<<"PASS compatibility, wheels, axles, strings, erase, driving, terrain streaming and WPE\n";
+
+    g.key(VK_F2);g.act(Create);check(g.page==Play,"Game opened Studios");
+    g.act(Menu);g.key(VK_F2);check(g.page==Home,"F2 bound to game menu");
+    g.save();
+}
+inline void studioTests(const fs::path &dir,std::ofstream &report){
+    Game g(loader::root(),dir/"studio-data",true,true);
+    auto &w=g.world;
+    auto original=loader::read(g.dir/"workshop.json");
+    auto click=[&](int x,int y){g.click(float(x),float(y),0);g.up();};
+    cpe::State blank;blank.infinite=true;
+    check(g.editor&&g.page==Account,"Wrong editor entry point");
+    g.act(Create);check(g.page==Account,"Guest accessed Studios");
+    // Simulate the verified account callback only in this isolated test profile.
+    g.loader.intact=true;
+    auto identity=std::make_shared<account::Flow>();
+    identity->login="TestPlayer";identity->finish("Connected");
+    g.github.task=identity;g.tick(.01);
+    g.key(VK_RETURN);check(g.page==Compatibility,"No editor hardware review");
+    g.act(Confirm);check(g.page==Studio,"Could not enter Studios");
+    g.act(Action(TabSelect+3));g.act(TryProject);g.act(Restore);g.act(Confirm);
+    check(original==w.state.dump(),"Editor did not import a workshop copy");
+    g.key(VK_ESCAPE);g.act(TabSelect);
+    g.act(Action(Adjust+1));g.act(Action(Adjust+5));g.act(Action(Adjust+7));
+    g.noticeEnd=0;picture(g,dir,L"themes.png");
+    g.act(WriteProject);check(g.page==Play&&w.state.theme.grass==1,"Theme apply");
+    g.key(VK_ESCAPE);g.act(Action(Adjust+1));g.act(ReadProject);
+    check(g.draft.theme.sky==1,"Theme load");
+    g.act(Action(TabSelect+1));g.act(Action(Adjust+1));
+    g.act(Action(Adjust+3));g.act(Action(Adjust+5));g.act(Action(Adjust+7));
+    g.act(West);g.act(East);
+    g.click(843,418,0);g.move(893,394);g.up();
+    check(g.draft.land.edits.size()==2,"Terrain stroke");
+    g.click(893,394,1);g.up();
+    check(g.draft.land.edits.size()==1,"Terrain point reset");
+    g.noticeEnd=0;picture(g,dir,L"terrain.png");g.act(WriteProject);
+    check(w.state.terrain.seed==1&&w.state.terrain.depth==5,"Terrain apply");
+    g.key(VK_ESCAPE);g.act(Action(Adjust+1));g.act(ReadProject);
+    check(g.draft.land.seed==1&&g.draft.land.node(g.draft.center)==10.5,"Terrain load");
+    check(w.state.floorAt(w.state.camera)==10.5,"Sculpted surface");
+    g.act(Action(TabSelect+2));g.act(Action(Adjust+1));g.act(Action(Adjust+9));
+    g.act(ProjectName);for(char c:std::string("Super Nova"))g.draft.character(c);g.key(VK_RETURN);
+    g.noticeEnd=0;picture(g,dir,L"studio-pack.png");g.act(WriteProject);
+    check(g.page==Play&&g.jewel&&g.shape()&&g.shape()->sides==7&&g.current()->name=="Super Nova"&&
+          g.current()->events[0].count==20,"Add-on export and selection");
+    click(585,270);g.key(VK_ESCAPE);g.act(Action(Adjust+1));g.act(ReadProject);
+    check(g.draft.part.cut==5,"Pack read");
+    g.act(Action(TabSelect+3));
+    g.noticeEnd=0;picture(g,dir,L"maps.png");
+    auto map=w.state.dump();g.act(WriteProject);w.reset(blank);
+    g.key(VK_ESCAPE);g.act(ReadProject);
+    check(g.page==Play&&map==w.state.dump(),"Map load");
+    g.key('S',true);g.act(WriteProject);
+    check(g.page==Studio&&g.draft.overwrite,"Missing overwrite prompt");
+    g.act(NextSlot);g.act(ReadProject);
+    check(g.page==Studio&&w.state.dump()==map,"Empty slot modified workshop");
+    auto source=g.dir/"studios"/"studio-map-1.json";
+    auto external=dir/L"River crossing \u2605.JSON";
+    fs::copy_file(source,external);
+    auto digest=loader::digest(external);
+    w.reset(blank);g.openProject(external);
+    check(g.page==Studio&&w.state.dump()==map&&g.draft.slots[studios::Maps]==2,"Map file import");
+    check(!fs::exists(g.draft.path(g.dir))&&loader::digest(external)==digest,"Import saved without consent");
+    g.openProject(g.dir/"studios"/"studio-theme-1.json");
+    check(g.draft.tab==studios::Themes&&g.draft.theme.grass==1,"Theme file preview");
+    g.openProject(g.dir/"studios"/"studio-terrain-1.json");
+    check(g.draft.tab==studios::Terrain&&g.draft.land.seed==1,"Terrain file preview");
+    auto addon=g.dir/"addons"/"studio-addon-1.json";
+    g.openProject(addon);
+    check(g.draft.tab==studios::Addons&&g.draft.part.cut==5,"Add-on file preview");
+    g.github.signout();g.act(WriteProject);
+    g.openProject(external);check(g.page==Account&&g.draft.tab==studios::Addons,"Guest imported into editor");
+    check(!fs::exists(g.draft.path(g.dir))&&g.page!=Studio,"Signed out player saved project");
+    check(loader::read(g.dir/"workshop.json")==original,"Editor replaced game save");
+    Game player(loader::root(),g.dir,true);
+    player.key(VK_ESCAPE);player.act(Restore);picture(player,dir,L"projects.png");
+    auto initial=player.world.state.dump();
+    player.openProject(external);player.key(VK_ESCAPE);
+    check(player.page==Load&&!player.incoming&&player.world.state.dump()==initial,"Cancel changed workshop");
+    player.act(ImportProject);check(player.page==Compatibility,"No mode review for maps");
+    player.act(Confirm);
+    check(player.page==Play&&player.world.state.dump()==map,"Game cannot read exported map");
+    player.act(Undo);player.act(Restore);player.act(NextType);player.act(ImportProject);
+    player.act(Confirm);
+    check(player.world.state.theme.sky==1,"Game cannot apply theme");
+    player.act(Restore);player.act(NextType);player.act(NextType);player.act(ImportProject);
+    check(player.world.state.terrain.seed==1,"Game cannot apply terrain");
+    player.openProject(addon);
+    check(player.jewel&&player.current()->name=="Super Nova"&&player.shape()->sides==7,"Guest pack import");
+    auto corrupt=loader::read(source);corrupt["content"]["pieces"][0][1]=99;
+    auto before=player.world.state.dump();auto previous=player.undo.size();
+    auto bad=dir/"invalid.json";loader::write(bad,corrupt);player.openProject(bad);
+    loader::write(bad,{{"type","theme"},{"studio",1},{"content",json::object()},{"name","Incomplete"}});
+    player.openProject(bad);
+    {std::ofstream out(bad);out<<std::string(128,'[')<<std::string(128,']');}
+    player.openProject(bad);
+    {std::ofstream out(bad);out<<std::string(4194305,' ');}
+    player.openProject(bad);
+    player.role=1;player.openProject(external);player.role=0;
+    check(before==player.world.state.dump()&&previous==player.undo.size(),"Rejected project changed state");
+    player.openProject(external);
+    check(player.world.state.dump()==map,"External map not applied");
+    player.act(Undo);
+    check(before==player.world.state.dump()&&loader::read(g.dir/"workshop.json")==original,"Import undo");
+    report<<"PASS Studio file imports, safe cancellation, isolation and undo\n";
+    report<<"PASS Studios sign-in gate, four editors, pack activation, map restoration and game imports\n";
+}
 inline int qa(const fs::path &dir){
     if(fs::exists(dir))return 2;
     fs::create_directories(dir);
@@ -58,7 +238,9 @@ inline int qa(const fs::path &dir){
         game.click(540,260,0);check(w.hand.id!=0,"Grab");game.move(610,322);
         for(int i=0;i<15;i++)w.step();
         game.up();check(!w.hand.id,"Release");
-        game.key('I');check(w.state.infinite,"Infinite enabled");
+        game.key('I');check(game.page==Compatibility&&!w.state.infinite,"Warning on shortcut");
+        picture(game,dir,L"compatibility.png");
+        game.key(VK_RETURN);check(w.state.infinite,"Infinite enabled");
         int id=w.add({cpe::Cube,30,4,0,19,0,0,0});
         w.gravity(0);w.follow=id;for(int i=0;i<360;i++)w.step();
         check(w.state.camera>82,"Follow across sectors");
@@ -122,7 +304,9 @@ inline int qa(const fs::path &dir){
             game.loader.configure(false);check(!game.loader.custom&&game.loader.cfg.spring==17,"Lock");
             report<<"CPELoader 3.0 verified and profile round trip passed\n";
         }
-        report<<"PASS 7.0.0-nightly.2\n";return 0;
+        infiniteTests(dir,report);
+        studioTests(dir,report);
+        report<<"PASS 7.0.0-nightly.4\n";return 0;
     }catch(const std::exception &e){report<<"FAIL "<<e.what()<<'\n';return 1;}
 }
 }

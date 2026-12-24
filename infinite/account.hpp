@@ -51,7 +51,7 @@ struct Internet {
 struct Expired {};
 inline json request(Endpoint ep,const std::string &body){
     bool identity=ep==Identity;
-    Internet s{WinHttpOpen(L"TheCubeInfinite/7.0.0-nightly.2",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+    Internet s{WinHttpOpen(L"TheCubeInfinite/7.0.0-nightly.4",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
         WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0)};
     auto guard=[](bool ok){if(!ok)throw std::runtime_error("Connection error");};
     guard(s.h && WinHttpSetTimeouts(s.h,6000,7000,8000,8000));

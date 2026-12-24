@@ -39,9 +39,18 @@ Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Name: "{group}\{#GameName}"; Filename: "{app}\{#GameExe}"
 Name: "{group}\CPE Command Prompt"; Filename: "{cmd}"; Parameters: "/K cd /d ""{app}"""; WorkingDir: "{app}"
 Name: "{autodesktop}\{#GameName}"; Filename: "{app}\{#GameExe}"; Tasks: desktopicon
+#ifdef StudiosExe
+Name: "{group}\The Cube Infinite Studios"; Filename: "{app}\{#StudiosExe}"; WorkingDir: "{app}"
+Name: "{autodesktop}\The Cube Infinite Studios"; Filename: "{app}\{#StudiosExe}"; WorkingDir: "{app}"; Tasks: studiosdesktop and not studiosdesktop\f2
+Name: "{autodesktop}\The Cube Infinite Studios"; Filename: "{app}\{#StudiosExe}"; WorkingDir: "{app}"; Tasks: studiosdesktop\f2; HotKey: "F2"
+#endif
 
 [Tasks]
 Name: desktopicon; Description: "Create a desktop shortcut"; Flags: unchecked
+#ifdef StudiosExe
+Name: studiosdesktop; Description: "Create a desktop shortcut for The Cube Infinite Studios"
+Name: studiosdesktop\f2; Description: "Launch Studios with F2 (may override Rename in Windows)"
+#endif
 
 [Run]
 Filename: "{app}\{#GameExe}"; Description: "Play {#GameName}"; Flags: nowait postinstall skipifsilent

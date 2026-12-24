@@ -12,7 +12,7 @@
 namespace fs=std::filesystem;
 using json=nlohmann::json;
 namespace loader {
-inline constexpr auto version="7.0.0-nightly.2";
+inline constexpr auto version="7.0.0-nightly.4";
 inline fs::path root(){
     wchar_t exe[32768]{};
     if(!GetModuleFileNameW(nullptr,exe,32768))throw std::runtime_error("Missing installation");
@@ -70,7 +70,7 @@ inline bool verify(const fs::path &folder){
     try{
         auto m=read(folder/"cpe-manifest.json",16384);
         if(m.at("version")!=version || m.at("loader")!="3.0")return false;
-        for(auto name:{"The Cube Infinite.exe","cpe.exe","spring.json"})
+        for(auto name:{"The Cube Infinite.exe","The Cube Infinite Studios.exe","cpe.exe","spring.json","cpe/engine.py","cpe/infinite_physics.py","Open CPE Command Prompt.cmd"})
             if(m.at("files").at(name)!=digest(folder/name))return false;
         return true;
     }catch(...){return false;}

@@ -22,6 +22,7 @@ inline void Game::sendEdit(int button){
         return;
     }
     pending.push_back({button,mx,my,selection,color,rotation,jewel});
+    if(button==0&&linking()&&anchor)pending.back().push_back(anchor);
 }
 inline std::string Game::transmit(){
     json data={{"pointer",{std::clamp(mx,0.f,1280.f),std::clamp(my,0.f,720.f),page==Play}}};
@@ -48,6 +49,8 @@ inline void Game::receive(const std::string &data){
         addons::require(state.infinite);
         build=msg.at("build").get<bool>();paused=msg.at("paused").get<bool>();
         world.state=std::move(state);
+        if(!build||!world.state.pieces.count(anchor))anchor=0;
+        if(!build&&selection>=cpe::Wheel)selection=0;
         world.vortex=addons::number(msg,"vortex",0,3,0);
         world.remaining=addons::number(msg,"time",0,30,0);
         world.vaultX=msg.at("vault").get<double>();addons::require(std::abs(world.vaultX)<1.01e12);
@@ -61,15 +64,24 @@ inline void Game::receive(const std::string &data){
     const auto &commands=msg.at("edits");
     addons::require(commands.is_array()&&commands.size()<=32);
     for(auto &cmd:commands){
-        addons::require(cmd.is_array()&&cmd.size()==7);
+        addons::require(cmd.is_array()&&(cmd.size()==7||cmd.size()==8));
         for(int n:{0,3,4,5})addons::require(cmd[n].is_number_integer()&&cmd[n]>=0&&cmd[n]<=15);
         int button=cmd[0],tool=cmd[3],tint=cmd[4],turn=cmd[5];
         float x=cmd[1],y=cmd[2];bool extra=cmd[6].get<bool>();
-        addons::require(button<=4&&tool<=6&&tint<=5);
+        addons::require(button<=4&&tool<=int(cpe::Buggy)&&tint<=5&&(!extra||tool==0));
+        int endpoint=0;
+        if(cmd.size()==8){
+            addons::require(button==0&&(tool==cpe::StringTool||tool==cpe::AxleTool)&&
+                            cmd[7].is_number_integer()&&cmd[7]>0&&cmd[7]<=100000000);
+            endpoint=cmd[7].get<int>();
+            auto it=world.state.pieces.find(endpoint);
+            if(it==world.state.pieces.end()||std::abs(it->second.x-world.state.camera)>17)continue;
+        }
         if(button==4){world.second={};guestX=-1e14;continue;}
         if(page!=Play||!(x>=0&&x<1280&&y>=74&&y<620)||(y<146&&(x<282||x>858)))continue;
         // Reuse the normal editor and its undo history, keeping each hand independent.
         std::swap(world.hand,world.second);
+        std::swap(anchor,endpoint);
         std::swap(guestX,prevCellX);std::swap(guestY,prevCellY);
         std::swap(mx,x);std::swap(my,y);std::swap(selection,tool);
         std::swap(color,tint);std::swap(rotation,turn);std::swap(jewel,extra);
@@ -83,6 +95,7 @@ inline void Game::receive(const std::string &data){
             else place(button==1,true);
         }
         focus=oldFocus;
+        std::swap(anchor,endpoint);
         std::swap(mx,x);std::swap(my,y);std::swap(selection,tool);
         std::swap(color,tint);std::swap(rotation,turn);std::swap(jewel,extra);
         std::swap(guestX,prevCellX);std::swap(guestY,prevCellY);

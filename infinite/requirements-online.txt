@@ -1,0 +1,2 @@
+# Pinned Windows x64 build of the Iroh Python bindings.
+iroh==2.0.0 --hash=sha256:91c3bd322c344b1b348243749bbee4345cbd1c34d8638936647774b10bc80fe2
