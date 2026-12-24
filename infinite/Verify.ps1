@@ -1,10 +1,10 @@
 param([switch]$SkipInstaller,[switch]$TestInstall)
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
-$qa = Join-Path $PWD ('build/spring4-qa-' + [guid]::NewGuid().ToString('N'))
-$download = Join-Path $PWD 'build/spring4-download'
-$archive = 'The-Cube-Infinite-Spring-7.0.0-nightly.4-Portable.zip'
-$setup = 'The-Cube-Infinite-7.0.0-nightly.4-Setup.exe'
+$qa = Join-Path $PWD ('build/spring5-qa-' + [guid]::NewGuid().ToString('N'))
+$download = Join-Path $PWD 'build/spring5-download'
+$archive = 'The-Cube-Infinite-Spring-7.0.0-nightly.5-Portable.zip'
+$setup = 'The-Cube-Infinite-7.0.0-nightly.5-Setup.exe'
 $game = 'The Cube Infinite.exe'
 $studios = 'The Cube Infinite Studios.exe'
 $expected = @($archive)
@@ -28,8 +28,9 @@ function Test-GamePackage([string]$Folder,[string]$Report) {
     if (!$p.WaitForExit(180000)) {throw 'Smoke test timed out'}
     $lines=Get-Content -LiteralPath "$Report/report.txt"
     $lines | Write-Host
-    if ($p.ExitCode -ne 0 -or 'PASS 7.0.0-nightly.4' -notin $lines -or !($lines -match 'PASS Pygame') -or !($lines -match 'PASS Online') -or !($lines -match 'CPELoader 3.0 verified')) {throw 'Smoke test failed'}
+    if ($p.ExitCode -ne 0 -or 'PASS 7.0.0-nightly.5' -notin $lines -or !($lines -match 'PASS Pygame') -or !($lines -match 'PASS Online') -or !($lines -match 'CPELoader 3.0 verified')) {throw 'Smoke test failed'}
     if (!($lines -match 'PASS compatibility') -or !($lines -match 'PASS Studios sign-in') -or !($lines -match 'PASS Studio file imports')) {throw 'Missing Infinite Mode or Studios tests'}
+    if (!($lines -match 'PASS Game menu import')) {throw 'Missing game-only project import tests'}
     $editor=Start-Process -FilePath "$Folder/$studios" -ArgumentList "--self-test ""$Report-editor""" -PassThru -WindowStyle Hidden
     if (!$editor.WaitForExit(90000) -or $editor.ExitCode -ne 0) {throw 'Studios startup test failed'}
     $result=Get-Content -LiteralPath "$Report-editor/report.txt"
@@ -42,7 +43,7 @@ Expand-Archive -LiteralPath "$download/$archive" -DestinationPath "$qa/portable"
 $allowed=@($game,$studios,'cpe.exe','cpe','Open CPE Command Prompt.cmd','addons','licenses','JSON-LICENSE.txt','LLVM-LICENSE.txt','spring.json','cpe-manifest.json','NIGHTLY_7.0.0.md','LICENCE.txt')
 if (Compare-Object -ReferenceObject $allowed -DifferenceObject @(Get-ChildItem -LiteralPath "$qa/portable" -Force -Name)) {throw 'Unexpected portable contents'}
 Test-GamePackage "$qa/portable" "$qa/screens"
-if (!(Test-Path 'build/spring4-preview')) { Copy-Item -LiteralPath "$qa/screens" -Destination 'build/spring4-preview' -Recurse }
+if (!(Test-Path 'build/spring5-preview')) { Copy-Item -LiteralPath "$qa/screens" -Destination 'build/spring5-preview' -Recurse }
 # Change only this disposable QA copy.
 Add-Content -LiteralPath "$qa/portable/spring.json" -Value ' '
 & "$qa/portable/cpe.exe" --verify

@@ -5,13 +5,13 @@ Set-Location (Join-Path $PSScriptRoot '..')
 . ./infinite/Dependencies.ps1
 & ./infinite/Icon.ps1
 & ./infinite/Icon.ps1 -Studios
-$version = '7.0.0-nightly.4'
+$version = '7.0.0-nightly.5'
 $exe = 'The Cube Infinite.exe'
 $studios = 'The Cube Infinite Studios.exe'
 $portable = "The-Cube-Infinite-Spring-$version-Portable.zip"
 $setup = "The-Cube-Infinite-$version-Setup"
-$package = Join-Path $PWD 'build/spring4-game'
-$download = Join-Path $PWD 'build/spring4-download'
+$package = Join-Path $PWD 'build/spring5-game'
+$download = Join-Path $PWD 'build/spring5-download'
 $deps = (Resolve-Path build/deps).Path
 $bin = Join-Path $deps "$llvm/bin"
 $env:PATH = "$bin;" + $env:PATH
@@ -74,7 +74,7 @@ if (!$SkipInstaller) {
     $compiler = @("$env:ProgramFiles\Inno Setup 7\ISCC.exe","$([Environment]::GetFolderPath('ProgramFilesX86'))\Inno Setup 6\ISCC.exe","$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
         Where-Object {Test-Path -LiteralPath $_} | Select-Object -First 1
     if (!$compiler) { throw 'Install Inno Setup 6 or 7' }
-    & $compiler "/DPayloadDir=$package" "/DOutputDir=$download" "/DReleaseVersion=$version" "/DGameExe=$exe" "/DStudiosExe=$studios" '/DGameName=The Cube Infinite Nightly' '/DInstallerId=D1F13DEA-42AF-4A59-9BEF-32E1274B4098' "/DSetupName=$setup" "/DReleaseIcon=$PWD\build\spring.ico" '/DWindowsVersion=7.0.0.4' 'installer/TheCubeBetaNightly.iss'
+    & $compiler "/DPayloadDir=$package" "/DOutputDir=$download" "/DReleaseVersion=$version" "/DGameExe=$exe" "/DStudiosExe=$studios" '/DGameName=The Cube Infinite Nightly' '/DInstallerId=D1F13DEA-42AF-4A59-9BEF-32E1274B4098' "/DSetupName=$setup" "/DReleaseIcon=$PWD\build\spring.ico" '/DWindowsVersion=7.0.0.5' 'installer/TheCubeBetaNightly.iss'
     if ($LASTEXITCODE) { throw 'Setup compilation failed' }
 }
 Get-ChildItem -LiteralPath $download -File | Where-Object { $_.Extension -in '.zip','.exe' } | Sort-Object Name |

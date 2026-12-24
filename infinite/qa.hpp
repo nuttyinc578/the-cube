@@ -131,6 +131,7 @@ inline void studioTests(const fs::path &dir,std::ofstream &report){
     check(g.draft.part.cut==5,"Pack read");
     g.act(Action(TabSelect+3));
     g.noticeEnd=0;picture(g,dir,L"maps.png");
+    for(auto &hit:g.targets)check(hit.action!=BrowseProject,"Studios has a file import button");
     auto map=w.state.dump();g.act(WriteProject);w.reset(blank);
     g.key(VK_ESCAPE);g.act(ReadProject);
     check(g.page==Play&&map==w.state.dump(),"Map load");
@@ -142,24 +143,35 @@ inline void studioTests(const fs::path &dir,std::ofstream &report){
     auto external=dir/L"River crossing \u2605.JSON";
     fs::copy_file(source,external);
     auto digest=loader::digest(external);
-    w.reset(blank);g.openProject(external);
-    check(g.page==Studio&&w.state.dump()==map&&g.draft.slots[studios::Maps]==2,"Map file import");
-    check(!fs::exists(g.draft.path(g.dir))&&loader::digest(external)==digest,"Import saved without consent");
-    g.openProject(g.dir/"studios"/"studio-theme-1.json");
-    check(g.draft.tab==studios::Themes&&g.draft.theme.grass==1,"Theme file preview");
-    g.openProject(g.dir/"studios"/"studio-terrain-1.json");
-    check(g.draft.tab==studios::Terrain&&g.draft.land.seed==1,"Terrain file preview");
     auto addon=g.dir/"addons"/"studio-addon-1.json";
-    g.openProject(addon);
-    check(g.draft.tab==studios::Addons&&g.draft.part.cut==5,"Add-on file preview");
+    int picks=0;
+    auto picker=[&](){++picks;return external;};
+    g.projectPicker=picker;
+    w.reset(blank);
+    auto unchanged=w.state.dump();
+    g.key('O',true);g.openProject(external);
+    check(!g.acceptsProject()&&!picks&&g.page==Studio&&w.state.dump()==unchanged,"Editor accepted a project file");
+    g.act(TryProject);
+    auto preview=w.state.dump();
+    g.key('O',true);g.openProject(addon);
+    check(g.page==Play&&!g.acceptsProject()&&!picks&&!g.temporaryPack&&w.state.dump()==preview,"Studio preview imported a file");
+    g.key(VK_ESCAPE);
     g.github.signout();g.act(WriteProject);
-    g.openProject(external);check(g.page==Account&&g.draft.tab==studios::Addons,"Guest imported into editor");
+    g.openProject(external);check(g.page==Account&&!g.incoming,"Guest imported into editor");
     check(!fs::exists(g.draft.path(g.dir))&&g.page!=Studio,"Signed out player saved project");
     check(loader::read(g.dir/"workshop.json")==original,"Editor replaced game save");
     Game player(loader::root(),g.dir,true);
-    player.key(VK_ESCAPE);player.act(Restore);picture(player,dir,L"projects.png");
+    player.key(VK_ESCAPE);picture(player,dir,L"import-menu.png");
     auto initial=player.world.state.dump();
-    player.openProject(external);player.key(VK_ESCAPE);
+    player.projectPicker=picker;
+    player.click(610,590,0);player.up();
+    check(picks==1&&player.page==Compatibility&&player.incoming,"Game menu did not open the project picker");
+    player.key(VK_ESCAPE);
+    check(player.page==Home&&!player.incoming&&player.world.state.dump()==initial,"Cancel from home changed workshop");
+    player.act(Restore);picture(player,dir,L"projects.png");
+    player.key('O',true);
+    check(picks==2&&player.page==Compatibility,"Ctrl+O did not open the game picker");
+    player.key(VK_ESCAPE);
     check(player.page==Load&&!player.incoming&&player.world.state.dump()==initial,"Cancel changed workshop");
     player.act(ImportProject);check(player.page==Compatibility,"No mode review for maps");
     player.act(Confirm);
@@ -169,6 +181,10 @@ inline void studioTests(const fs::path &dir,std::ofstream &report){
     check(player.world.state.theme.sky==1,"Game cannot apply theme");
     player.act(Restore);player.act(NextType);player.act(NextType);player.act(ImportProject);
     check(player.world.state.terrain.seed==1,"Game cannot apply terrain");
+    player.openProject(g.dir/"studios"/"studio-theme-1.json");
+    check(player.world.state.theme.grass==1,"Game cannot import theme file");
+    player.openProject(g.dir/"studios"/"studio-terrain-1.json");
+    check(player.world.state.terrain.seed==1,"Game cannot import terrain file");
     player.openProject(addon);
     check(player.jewel&&player.current()->name=="Super Nova"&&player.shape()->sides==7,"Guest pack import");
     auto corrupt=loader::read(source);corrupt["content"]["pieces"][0][1]=99;
@@ -180,12 +196,14 @@ inline void studioTests(const fs::path &dir,std::ofstream &report){
     player.openProject(bad);
     {std::ofstream out(bad);out<<std::string(4194305,' ');}
     player.openProject(bad);
-    player.role=1;player.openProject(external);player.role=0;
+    player.role=1;player.key('O',true);player.openProject(external);player.role=0;
+    check(picks==2,"File picker opened in multiplayer");
     check(before==player.world.state.dump()&&previous==player.undo.size(),"Rejected project changed state");
     player.openProject(external);
     check(player.world.state.dump()==map,"External map not applied");
     player.act(Undo);
-    check(before==player.world.state.dump()&&loader::read(g.dir/"workshop.json")==original,"Import undo");
+    check(before==player.world.state.dump()&&loader::read(g.dir/"workshop.json")==original&&loader::digest(external)==digest,"Import undo");
+    report<<"PASS Game menu import and Ctrl+O, no file imports in Studios or multiplayer\n";
     report<<"PASS Studio file imports, safe cancellation, isolation and undo\n";
     report<<"PASS Studios sign-in gate, four editors, pack activation, map restoration and game imports\n";
 }
@@ -306,7 +324,7 @@ inline int qa(const fs::path &dir){
         }
         infiniteTests(dir,report);
         studioTests(dir,report);
-        report<<"PASS 7.0.0-nightly.4\n";return 0;
+        report<<"PASS 7.0.0-nightly.5\n";return 0;
     }catch(const std::exception &e){report<<"FAIL "<<e.what()<<'\n';return 1;}
 }
 }

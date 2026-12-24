@@ -13,9 +13,8 @@ inline void Game::studioScreen(Draw &d){
     const wchar_t *labels[]={L"Themes",L"Terrain",L"Add-ons",L"Maps"};
     for(int i=0;i<4;i++){
         bool active=tab==i;
-        button(d,Action(TabSelect+i),264+i*147,25,137,49,labels[i],active?green:0x294f5d,active?ink:paper,18);
+        button(d,Action(TabSelect+i),264+i*207,25,197,49,labels[i],active?green:0x294f5d,active?ink:paper,18);
     }
-    button(d,BrowseProject,867,25,225,49,L"Import project   Ctrl+O",paper,ink,16);
     button(d,GoBack,1103,25,145,49,L"Close   Esc",0x294f5d,paper,16);
     d.box(30,100,386,589,19,paper);
     d.label(L"PROJECT NAME",54,122,13,teal);

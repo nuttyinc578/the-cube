@@ -11,7 +11,7 @@ os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
 import pygame as pg
 from physics import InfiniteCPE
 
-VERSION = "7.0.0-nightly.4"
+VERSION = "7.0.0-nightly.5"
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1] / "build"))
 dll = ct.CDLL(str(ROOT / "infinite_native.dll"))
 engine = InfiniteCPE()

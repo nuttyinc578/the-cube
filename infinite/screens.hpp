@@ -71,10 +71,10 @@ void Game::home(Draw &d,float t){
     if(!calm)d.petals(t);
     d.logo(61,51,18);
     d.label(L"THE CUBE BETA",94,32,18,ink,true);
-    d.label(L"7.0.0-nightly.4",94,55,14,teal);
+    d.label(L"7.0.0-nightly.5",94,55,14,teal);
     button(d,Login,1004,29,235,45,github.user.empty()?L"GitHub account":L"@"+account::wide(github.user.substr(0,18)),paper,ink,16);
     d.box(79,138,201,33,16,teal);
-    d.label(L"SPRING UPDATE    /    04",180,145,14,paper,true,1);
+    d.label(L"SPRING UPDATE    /    05",180,145,14,paper,true,1);
     d.label(L"THE CUBE",72,174,75,ink,true,0,255,true);
     d.label(L"INFINITE",68,242,112,ink,true,0,255,true);
     d.label(L"Bloomfield Valley",81,396,25,teal);
@@ -92,6 +92,7 @@ void Game::home(Draw &d,float t){
     button(d,Infinity,82,569,267,41,world.state.infinite?L"\u221e   Infinite Mode    ON":L"\u221e   Infinite Mode    OFF",
            world.state.infinite?teal:paper,world.state.infinite?paper:ink,16);
     button(d,Restore,361,569,142,41,L"Load save",paper,ink,16);
+    button(d,BrowseProject,518,569,184,41,L"Import project",paper,ink,16);
     button(d,Multi,518,491,184,62,L"Multiplayer",teal,paper,20);
     d.rect(0,648,1280,72,deep,240);
     button(d,Movie,32,663,194,40,L"Replay the rift",0x254452,paper,15);
@@ -191,7 +192,7 @@ void Game::sandbox(Draw &d,float t){
     button(d,Undo,737,23,86,38,L"Undo",0x284959,paper,15);
     button(d,Redo,833,23,86,38,L"Redo",0x284959,paper,15);
     button(d,Save,929,23,83,38,L"Save",0x284959,paper,15);
-    button(d,Restore,1022,23,83,38,editor?L"Import":L"Load",0x284959,paper,15);
+    button(d,Restore,1022,23,83,38,editor?L"Copy save":L"Load",0x284959,paper,15);
     button(d,Info,1115,23,138,38,L"Controls   H",0x284959,paper,15);
     const wchar_t *districts[]={L"Bloomfield Valley",L"Apricot Ridge",L"Violet Basin"};
     d.box(26,86,256,59,12,paper,226);
@@ -245,7 +246,7 @@ void Game::panel(Draw &d){
     d.box(277,81,726,568,28,ink,80);d.box(277,73,726,568,28,paper);
     d.logo(333,131,21);
     const wchar_t *title=page==Compatibility?L"Enable Infinite Mode?":page==Settings?L"Settings":page==Packs?L"Add-ons":page==Lobby?L"Multiplayer":page==Pause?L"Workshop paused":page==Help?L"How to play":page==Account?L"GitHub account":
-                      page==Clear?L"Clear this world?":page==Custom?L"CPELoader 3.0":editor?L"Import game save?":L"Load workshop";
+                      page==Clear?L"Clear this world?":page==Custom?L"CPELoader 3.0":editor?L"Copy game save?":L"Load workshop";
     d.label(editor&&page==Account?L"The Cube Infinite Studios":title,374,101,37,ink,true,0,255,true);
     d.line(327,177,953,177,1,0xbad4cd);
     auto row=[&](float y,const wstring &a,const wstring &b){
@@ -316,7 +317,7 @@ void Game::panel(Draw &d){
         row(336,L"E    /    Q    /    G",L"Blast, pull or change gravity");
         row(371,editor?L"Esc    /    A D    /    Shift":L"I    /    A D    /    Shift",editor?L"Return to editor, travel or move faster":L"Enable Infinite, travel or move faster");
         row(406,L"F    /    Home",L"Follow a part or return to the first valley");
-        row(441,L"Ctrl+S    /    Ctrl+L",editor?L"Choose a map slot or import a game save":L"Save or load your local workshop");
+        row(441,L"Ctrl+S    /    Ctrl+L",editor?L"Choose a map slot or copy a game save":L"Save or load your local workshop");
         row(476,L"9    /    J    /    K    /    L",L"Wheel, string, axle or buggy in Infinite Mode");
         d.label(L"W   Drive     U   Water depth     V   Vortex     Esc   Pause     M   Sound     F11   Full screen",328,516,15,teal,false);
         exit();
@@ -383,9 +384,9 @@ void Game::panel(Draw &d){
         d.label(L"Drop a Studio JSON here or browse for a file. Ctrl+Z undoes world edits.",329,490,16,teal,false);
         exit();
     }else{
-        d.label(page==Load?L"Import a copy of the game's saved workshop?":L"Remove all parts, including distant builds?",329,246,21,ink);
+        d.label(page==Load?L"Edit a copy of the game's saved workshop?":L"Remove all parts, including distant builds?",329,246,21,ink);
         d.label(L"Your saved file stays on disk. Ctrl+Z reverses this action.",329,302,18,teal,false);
-        action(Confirm,463,page==Load?L"Import copy":L"Clear all parts",green);exit();
+        action(Confirm,463,page==Load?L"Copy save":L"Clear all parts",green);exit();
     }
 }
 void Game::render(Draw &d){

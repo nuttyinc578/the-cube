@@ -5,6 +5,7 @@
 #include "hardware.hpp"
 #include "studios.hpp"
 #include <deque>
+#include <functional>
 #include <mmsystem.h>
 
 namespace game {
@@ -97,6 +98,7 @@ struct Game {
     Hardware hardware;
     studios::Draft draft;
     std::unique_ptr<studios::Project> incoming;
+    std::function<fs::path()> projectPicker;
     bool temporaryPack=false;
     const bool editor;
     fs::path settingsFile()const{return dir/(editor?"studios-settings.json":"settings.json");}
@@ -141,6 +143,7 @@ struct Game {
             page=back=Account;
             return;
         }
+        if(!test)projectPicker=studios::chooseProject;
         askOnStart=inf&&!reviewed;
         world.starter(inf&&reviewed);
         if(savedIntro){page=Home;if(askOnStart)warning(Infinity);}
@@ -193,32 +196,15 @@ struct Game {
             if(state.infinite&&!reviewed){warning(Confirm);return;}
             snapshot();world.reset(std::move(state));paused=true;build=false;ready=true;
             selection=0;jewel=false;
-            change(Play);message(editor?L"Copy imported   /   Save as a map to keep your edits":L"Workshop restored   /   Space to play");
+            change(Play);message(editor?L"Workshop copied   /   Save as a map to keep your edits":L"Workshop restored   /   Space to play");
         }catch(...){message(L"No readable workshop. Current world kept.");}
     }
     bool acceptsProject()const{
-        if(role)return false;
-        if(editor)return linkedAccount()&&(page==Studio||page==Play);
-        return page==Home||page==Play||page==Load||page==Pause;
+        return !editor&&!role&&(page==Home||page==Play||page==Load||page==Pause);
     }
     void applyFile(){
         if(!incoming||!acceptsProject())return;
         auto p=std::move(incoming);
-        if(editor){
-            if(page==Play)draft.start(world.state);
-            draft.tab=p->tab;
-            draft.names[p->tab]=p->name;
-            for(int i=0;i<8&&fs::exists(draft.path(dir));i++)draft.shiftSlot(dir,true);
-            draft.inspect(dir);
-            if(p->tab==studios::Themes)draft.theme=p->theme;
-            if(p->tab==studios::Terrain){draft.land=std::move(p->land);draft.center=p->center;}
-            if(p->tab==studios::Addons)draft.part=p->part;
-            if(p->tab==studios::Maps){
-                snapshot();world.reset(std::move(p->map));draft.start(world.state);
-            }
-            change(Studio);message(L"Imported "+account::wide(p->name)+L"   /   Save to keep a copy");
-            return;
-        }
         bool addon=p->tab==studios::Addons;
         if(addon){
             auto imported=p->part.pack(p->name);
@@ -239,13 +225,16 @@ struct Game {
         message(account::wide(p->name)+(addon?L"   /   Session add-on   /   Click to place":L"   /   Ctrl+Z to undo"));
     }
     void openProject(const fs::path &path,bool localSlot=false){
-        if(!acceptsProject()){message(L"Open a solo workshop or sign in to Studios first");return;}
+        if(!acceptsProject()){
+            message(editor?L"Choose Import project in The Cube Infinite.":L"Import from the main menu or a solo workshop.");
+            return;
+        }
         if(path.empty())return;
         try{
             auto p=std::make_unique<studios::Project>(studios::Project::read(path));
             if(localSlot)addons::require(p->tab==draft.tab);
             incoming=std::move(p);
-            if(!editor&&!world.state.infinite&&incoming->tab!=studios::Addons){warning(ApplyFile);return;}
+            if(!world.state.infinite&&incoming->tab!=studios::Addons){warning(ApplyFile);return;}
             applyFile();
         }catch(...){incoming.reset();message(L"Invalid Studio project. Choose a project JSON up to 4 MB.");}
     }
@@ -384,10 +373,11 @@ struct Game {
             reviewed=true;change(beforeWarning);prefs();act(requested,true);return;
         }
         if(a==ApplyFile&&confirmed){applyFile();return;}
-        if(a==BrowseProject&&acceptsProject()){
+        if(a==BrowseProject){
+            if(!acceptsProject()||!projectPicker)return;
             release();
-            if(!sound.testing)try{openProject(studios::chooseProject());}
-                catch(...){message(L"File picker unavailable. Drop a project here instead.");}
+            try{openProject(projectPicker());}
+            catch(...){message(L"File picker unavailable. Drop a project here instead.");}
             return;
         }
         if(editor){
@@ -543,7 +533,7 @@ struct Game {
         }
     }
     void key(int k,bool ctrl=false){
-        if(ctrl&&k=='O'&&acceptsProject()){act(BrowseProject);return;}
+        if(ctrl&&k=='O'){act(BrowseProject);return;}
         if(page==Studio){
             if(draft.typing){
                 if(k==VK_ESCAPE||k==VK_RETURN)draft.typing=false;

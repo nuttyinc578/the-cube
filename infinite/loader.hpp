@@ -12,7 +12,7 @@
 namespace fs=std::filesystem;
 using json=nlohmann::json;
 namespace loader {
-inline constexpr auto version="7.0.0-nightly.4";
+inline constexpr auto version="7.0.0-nightly.5";
 inline fs::path root(){
     wchar_t exe[32768]{};
     if(!GetModuleFileNameW(nullptr,exe,32768))throw std::runtime_error("Missing installation");
