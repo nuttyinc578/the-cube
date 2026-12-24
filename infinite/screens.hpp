@@ -71,10 +71,10 @@ void Game::home(Draw &d,float t){
     if(!calm)d.petals(t);
     d.logo(61,51,18);
     d.label(L"THE CUBE BETA",94,32,18,ink,true);
-    d.label(L"7.0.0-nightly.5",94,55,14,teal);
+    d.label(L"7.0.0-nightly.6",94,55,14,teal);
     button(d,Login,1004,29,235,45,github.user.empty()?L"GitHub account":L"@"+account::wide(github.user.substr(0,18)),paper,ink,16);
     d.box(79,138,201,33,16,teal);
-    d.label(L"SPRING UPDATE    /    05",180,145,14,paper,true,1);
+    d.label(L"SPRING UPDATE    /    06",180,145,14,paper,true,1);
     d.label(L"THE CUBE",72,174,75,ink,true,0,255,true);
     d.label(L"INFINITE",68,242,112,ink,true,0,255,true);
     d.label(L"Bloomfield Valley",81,396,25,teal);

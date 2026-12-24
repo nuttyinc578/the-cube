@@ -1,8 +1,25 @@
 #include <windows.h>
 101 ICON "build/spring.ico"
+201 DIALOGEX 0, 0, 434, 268
+STYLE DS_SETFONT | DS_CENTER | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "The Cube Infinite Studios - Event script"
+FONT 10, "Segoe UI"
+BEGIN
+ LTEXT "When the player presses T", -1, 12, 9, 228, 14
+ EDITTEXT 202, 12, 26, 224, 176, ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP
+ LTEXT "One command per line", -1, 248, 9, 176, 14
+ LTEXT "spawn 8     Add 8 parts (32 total)\nwind 450     Push left or right\n                    -2400 to 2400\ngravity 0.5   Half gravity (-2 to 3)\nwait 3          Run for 3 seconds", -1, 248, 27, 177, 68
+ LTEXT "Wind and gravity carry over after wait. End with wait or the last stage runs for 6 seconds. Use up to 16 stages and 30 seconds.", -1, 248, 99, 174, 60
+ LTEXT "Use # for comments. Clear all text to restore the event preset.", -1, 248, 163, 176, 39
+ LTEXT "Check your script, then run it in the preview. Save and equip keeps your changes.", 203, 12, 208, 412, 25
+ PUSHBUTTON "Check", 204, 12, 237, 60, 21
+ PUSHBUTTON "Example", 205, 78, 237, 64, 21
+ DEFPUSHBUTTON "Apply and run", IDOK, 258, 237, 92, 21
+ PUSHBUTTON "Cancel", IDCANCEL, 356, 237, 66, 21
+END
 1 VERSIONINFO
- FILEVERSION 7,0,0,5
- PRODUCTVERSION 7,0,0,5
+ FILEVERSION 7,0,0,6
+ PRODUCTVERSION 7,0,0,6
  FILEFLAGSMASK 0x3fL
  FILEFLAGS VS_FF_PRERELEASE
  FILEOS VOS_NT_WINDOWS32
@@ -15,8 +32,8 @@ BEGIN
    VALUE "CompanyName", "nutty'inc"
    VALUE "ProductName", "The Cube Infinite"
    VALUE "FileDescription", "The Cube Beta - Spring Update"
-   VALUE "FileVersion", "7.0.0-nightly.5"
-   VALUE "ProductVersion", "7.0.0-nightly.5"
+   VALUE "FileVersion", "7.0.0-nightly.6"
+   VALUE "ProductVersion", "7.0.0-nightly.6"
    VALUE "OriginalFilename", "infinite_native.dll"
    VALUE "LegalCopyright", "Copyright (c) 2026 nutty'inc"
   END

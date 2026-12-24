@@ -42,10 +42,13 @@ def main():
     for resource in page.images+page.styles:
         if not urlsplit(resource).scheme:
             assert (docs/resource).is_file(), f'Missing website asset: {resource}'
+    assert 'Super-Nova.json' in page.links and 'Script editor' in html
+    assert (docs/'Super-Nova.json').read_bytes() == (ROOT/'infinite/examples/Super Nova.json').read_bytes()
+    assert 'https://github.com/nuttyinc578/the-cube/releases/tag/7.0.0-nightly.6' in page.links
     base = 'https://github.com/nuttyinc578/the-cube/releases/download/'
     assert base+'7.0.0-nightly.3/The-Cube-Beta-Christmas-6.4.3-Countdown-Portable.zip' in page.links
-    for filename in ('The-Cube-Infinite-7.0.0-nightly.5-Setup.exe', 'The-Cube-Infinite-Spring-7.0.0-nightly.5-Portable.zip', 'SHA256SUMS.txt'):
-        assert base+'7.0.0-nightly.5/'+filename in page.links
+    for filename in ('The-Cube-Infinite-7.0.0-nightly.6-Setup.exe', 'The-Cube-Infinite-Spring-7.0.0-nightly.6-Portable.zip', 'SHA256SUMS.txt'):
+        assert base+'7.0.0-nightly.6/'+filename in page.links
     for filename in ('The-Cube-Beta-6.4.3-Setup.exe', 'The-Cube-Beta-Christmas-6.4.3-Portable.zip', 'SHA256SUMS.txt'):
         assert base+'6.4.3/'+filename in page.links
     assert 'href="./#downloads"' in membership and 'downloads' in page.ids

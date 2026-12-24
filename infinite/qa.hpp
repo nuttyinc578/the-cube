@@ -129,6 +129,36 @@ inline void studioTests(const fs::path &dir,std::ofstream &report){
           g.current()->events[0].count==20,"Add-on export and selection");
     click(585,270);g.key(VK_ESCAPE);g.act(Action(Adjust+1));g.act(ReadProject);
     check(g.draft.part.cut==5,"Pack read");
+    for(auto bad:{"spawn 33","wind 9999","spawn 1.5","wait 31","wait 30\nspawn 1","gravity nan","exec file","spawn 20\nwait 1\nspawn 13"}){
+        bool rejected=false;
+        try{addons::compileScript(bad);}catch(...){rejected=true;}
+        check(rejected,"Invalid script accepted");
+    }
+    std::string savedScript;
+    auto dialog=CreateDialogParamW(studios::module(),MAKEINTRESOURCEW(201),nullptr,
+                                  studios::scriptDialog,LPARAM(&savedScript));
+    check(dialog!=nullptr,"Missing script editor");
+    wchar_t feedback[256]{};
+    studios::setSource(dialog,"spawn 2\nwind 9999");
+    SendMessageW(dialog,WM_COMMAND,204,0);
+    GetDlgItemTextW(dialog,203,feedback,256);
+    check(std::wstring(feedback).find(L"Line 2")==0,"Missing script error line");
+    SendMessageW(dialog,WM_COMMAND,205,0);
+    SendMessageW(dialog,WM_COMMAND,204,0);
+    GetDlgItemTextW(dialog,203,feedback,256);
+    DestroyWindow(dialog);
+    check(std::wstring(feedback).find(L"Stages: 2")!=std::wstring::npos&&savedScript.empty(),"Script example or Check changed draft");
+    auto untouched=w.state.dump();
+    g.draft.part.script=studios::example;g.act(RunScript);
+    check(g.draft.preview&&g.draft.preview->state.pieces.size()==8,"Script preview spawn");
+    for(int i=0;i<40;i++)g.tick(.08);
+    check(g.draft.preview&&g.draft.preview->state.pieces.size()==13&&g.draft.preview->wind==-650,"Script second stage");
+    g.noticeEnd=0;picture(g,dir,L"script-preview.png");
+    g.act(RunScript);check(!g.draft.preview&&w.state.dump()==untouched,"Script preview changed map");
+    g.act(WriteProject);g.act(WriteProject);
+    check(g.page==Play&&g.current()->events[0].stages.size()==2,"Saved script not active");
+    g.key(VK_ESCAPE);g.draft.part.script.clear();g.act(ReadProject);
+    check(g.draft.part.script==studios::example,"Script did not round trip");
     g.act(Action(TabSelect+3));
     g.noticeEnd=0;picture(g,dir,L"maps.png");
     for(auto &hit:g.targets)check(hit.action!=BrowseProject,"Studios has a file import button");
@@ -187,6 +217,13 @@ inline void studioTests(const fs::path &dir,std::ofstream &report){
     check(player.world.state.terrain.seed==1,"Game cannot import terrain file");
     player.openProject(addon);
     check(player.jewel&&player.current()->name=="Super Nova"&&player.shape()->sides==7,"Guest pack import");
+    auto parts=player.world.state.pieces.size();
+    player.key(VK_SPACE);player.key('T');
+    check(player.world.state.pieces.size()==parts+8&&player.world.scale==.5,"Script trigger");
+    for(int i=0;i<40;i++)player.tick(.08);
+    check(player.world.wind==-650&&player.world.state.pieces.size()==parts+13,"Imported script timing");
+    player.act(Undo);check(player.world.remaining==0&&player.world.state.pieces.size()==parts,"Script undo");
+    report<<"PASS Script preview, save, game import, timed phases, limits and undo\n";
     auto corrupt=loader::read(source);corrupt["content"]["pieces"][0][1]=99;
     auto before=player.world.state.dump();auto previous=player.undo.size();
     auto bad=dir/"invalid.json";loader::write(bad,corrupt);player.openProject(bad);
@@ -324,7 +361,7 @@ inline int qa(const fs::path &dir){
         }
         infiniteTests(dir,report);
         studioTests(dir,report);
-        report<<"PASS 7.0.0-nightly.5\n";return 0;
+        report<<"PASS 7.0.0-nightly.6\n";return 0;
     }catch(const std::exception &e){report<<"FAIL "<<e.what()<<'\n';return 1;}
 }
 }

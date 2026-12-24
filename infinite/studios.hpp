@@ -11,11 +11,14 @@ constexpr const char *events[]={"Cloud drift","Tailwind","Headwind","Moon jump",
 
 struct Shape {
     int cut=4,size=28,weight=10,color=4,event=3;
+    std::string script;
     cpe::Gem gem()const{return {cut?cut+2:0,size/40.f,weight/10.f,colors[color]};}
-    json dump()const{return {{"cut",cut},{"size",size},{"weight",weight},{"color",color},{"event",event}};}
+    json dump()const{return {{"cut",cut},{"size",size},{"weight",weight},{"color",color},{"event",event},{"script",script}};}
     static Shape parse(const json &j){
-        return {cpe::field(j,"cut",0,6),cpe::field(j,"size",15,58),cpe::field(j,"weight",1,80),
-                cpe::field(j,"color",0,5),cpe::field(j,"event",0,4)};
+        Shape result{cpe::field(j,"cut",0,6),cpe::field(j,"size",15,58),cpe::field(j,"weight",1,80),
+                cpe::field(j,"color",0,5),cpe::field(j,"event",0,4),j.value("script",std::string{})};
+        if(!result.script.empty())addons::compileScript(result.script);
+        return result;
     }
     // Feed exactly the same data-only Cube Addon Engine as downloaded packs.
     addons::Pack pack(const std::string &name)const{
@@ -24,6 +27,11 @@ struct Shape {
                    {"size",size},{"weight",g.weight},{"color",{g.rgb>>16,(g.rgb>>8)&255,g.rgb&255}}};
         json effect={{"name",events[event]},{"duration",6},{"wind",event==1?550:event==2?-550:0},
                      {"gravity_scale",event==0?.15:event==3?-.5:1.},{"spawn_count",event==4?20:3}};
+        if(!script.empty()){
+            auto first=addons::compileScript(script).front();
+            effect={{"name",name+" script"},{"script",script},{"duration",first.duration},
+                    {"wind",first.wind},{"gravity_scale",first.gravity},{"spawn_count",first.count}};
+        }
         return addons::Pack::parse({{"name",name},{"shapes",{item}},{"events",{effect}}});
     }
 };
@@ -101,6 +109,9 @@ struct Draft {
     std::string saved;
     int64_t center=52;
     bool sculpting=false,erase=false;
+    std::unique_ptr<cpe::World> preview;
+    addons::Playback playback;
+    double elapsed=0;
     cpe::Theme theme;
     cpe::Terrain land;
     Shape part;

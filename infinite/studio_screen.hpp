@@ -52,7 +52,11 @@ inline void Game::studioScreen(Draw &d){
         row(1,L"Radius",to_wstring(p.size)+L" px");
         row(2,L"Density",to_wstring(p.weight/10)+L"."+to_wstring(p.weight%10)+L"x");
         row(3,L"Color",to_wstring(p.color+1)+L" / 6",colors[p.color]);
-        row(4,L"Event",account::wide(events[p.event]));
+        if(p.script.empty())row(4,L"Event",account::wide(events[p.event]));
+        else{
+            d.label(L"Event",54,430,16,ink);
+            button(d,EditScript,192,423,201,36,L"Custom script",teal,paper,16);
+        }
     }else{
         auto &state=world.state;
         d.label(L"CURRENT WORKSHOP",54,219,14,teal);
@@ -82,13 +86,13 @@ inline void Game::studioScreen(Draw &d){
     sample.infinite=true;sample.camera=tab==Terrain?double(s.center):52;
     sample.theme=s.theme;sample.terrain=s.land;
     if(tab==Themes){sample.terrain=cpe::Terrain{};sample.terrain.depth=3;}
-    auto &view=tab==Maps?world.state:sample;
+    auto &view=s.preview?s.preview->state:tab==Maps?world.state:sample;
     auto saved=d.g.Save();
     d.g.TranslateTransform(443,154);d.g.ScaleTransform(.625f,.625f);
     d.g.SetClip(Rect(0,0,1280,720));
     artboard(d,0,view.theme);
     d.hills(view);
-    if(tab==Maps){
+    if(tab==Maps||s.preview){
         for(auto &l:view.links){
             auto &a=view.pieces.at(l.a),&b=view.pieces.at(l.b);
             if(std::abs(a.x-view.camera)<=30&&std::abs(b.x-view.camera)<=30)d.connection(l,a,b,view.camera);
@@ -123,7 +127,7 @@ inline void Game::studioScreen(Draw &d){
             d.line(640,324,x,356,8,deep);d.piece(cpe::Wheel,3,x,356,0);
         }
     }
-    if(tab!=Addons)d.water(view,calm?0:float(clock));
+    if(tab!=Addons||s.preview)d.water(view,calm?0:float(clock));
     d.g.Restore(saved);
     if(tab==Terrain){
         for(int i=-7;i<=7;i++){
@@ -139,8 +143,13 @@ inline void Game::studioScreen(Draw &d){
     }
     const wchar_t *hints[]={L"Sample valley with water at 3 m.",L"Drag to shape hills. Right-click to reset a point.",
         L"Press 8 to place the part. Run and press T for the event.",L"Use Load save in the game to open a map slot."};
-    d.label(hints[tab],461,635,17,paper,false);
+    if(tab==Addons){
+        auto status=s.preview?L"Stage "+to_wstring(s.playback.next)+L" / "+to_wstring(s.playback.stages.size())+
+            L"     "+to_wstring(s.preview->state.pieces.size())+L" parts":L"Press T during play to run the event.";
+        d.label(status,461,635,17,paper,false);
+        button(d,EditScript,854,620,176,48,s.part.script.empty()?L"Script editor":L"Edit script",0x396471,paper,17);
+        button(d,RunScript,1042,620,184,48,s.preview?L"Stop preview":L"Run preview",green,ink,17);
+    }else d.label(hints[tab],461,635,17,paper,false);
     if(tab!=Addons)button(d,TryProject,1038,620,188,48,tab==Maps?L"Build map":L"Try in build",green,ink,17);
-    else d.label(L"JSON PACK",1220,638,14,green,true,2);
 }
 }

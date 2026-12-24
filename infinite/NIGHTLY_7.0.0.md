@@ -1,8 +1,8 @@
-# The Cube Infinite · Spring Update 7.0.0-nightly.5
+# The Cube Infinite · Spring Update 7.0.0-nightly.6
 
 This Windows x64 preview includes two applications. Launch **The Cube Infinite.exe** to play, or **The Cube Infinite Studios.exe** to create local projects. Keep the whole package together.
 
-**New in nightly.5** · Choose **Import project** beside **Load save** on The Cube Infinite's main menu. Project files open in the game only. Studios still creates projects and edits its own local slots.
+**New in nightly.6** · Open **Studios → Add-ons → Script editor** to create timed physics events and test them before saving. Use this build of both apps to see the complete event.
 
 ## Infinite Mode
 
@@ -27,6 +27,25 @@ Sign in with GitHub through The Cube Beta and choose **Continue to editor**. A r
 
 In The Cube Infinite, choose **Load save → Local projects**. Click the type button to cycle between map, theme and terrain. Choose the slot and click its name to load it. Press **Ctrl+Z** to undo.
 
+### Script an add-on
+
+Choose a shape and open **Script editor**. The example creates eight parts in low gravity, then reverses the wind and adds five more.
+
+    spawn 8
+    wind 450
+    gravity 0.5
+    wait 3
+    wind -650
+    spawn 5
+    gravity 1
+    wait 4
+
+**Check** reports the first error by line. **Apply and run** tests the draft in a separate world. **Stop preview** ends the test. **Cancel** discards the current text edits. Use **Save and equip** to keep the script with the add-on. To return to a preset, clear the text and apply.
+
+In The Cube Infinite, import the saved add-on or reload and select it under **Add-ons**. Start the simulation with **Space** from Build mode and press **T**. The host triggers events in co-op.
+
+Use one command per line. Text after # is a comment. Each stage starts together and lasts for the number of seconds on its **wait** line (1–30). A final stage without wait lasts six seconds. Wind (−2400 to 2400) and gravity (−2 to 3 times normal) carry over to the next stage. **spawn** takes a positive whole number and adds that many copies of the selected part once. Each script allows 32 parts total, 16 stages, 30 seconds and 2,048 ASCII characters. Commands cannot access files or run external programs.
+
 ### Import a Studio project
 
 In **The Cube Infinite**, choose **Import project** on the main menu and select a Studio JSON file. You can also use **Load save → Import Studio project**, press **Ctrl+O** or drop the file onto the main menu or solo workshop. To share a project, click **Open folder** in Studios and send the saved JSON from your slot.
@@ -35,7 +54,7 @@ Maps replace the current scene, themes and terrain apply to the current world, a
 
 ## Online co-op
 
-1. Both players open nightly.5. The host chooses an add-on pack, opens their workshop and selects **Multiplayer → Host online**.
+1. Both players open nightly.6. The host chooses an add-on pack, opens their workshop and selects **Multiplayer → Host online**.
 2. Select **Copy invitation** and send it privately to one friend. The invite expires after ten minutes of waiting or when the room closes. Anyone with the code can take the guest spot.
 3. The guest opens **Multiplayer**, presses **Ctrl+V** and chooses **Join workshop**. Both players can place, rotate, erase and throw parts. Each sees the other player's pointer.
 4. The host controls the shared camera, simulation, events, undo and saves. Choose **Leave** to end the session. The host keeps the changes and the guest returns to their own workshop.
@@ -58,7 +77,7 @@ The `cpe` directory includes the original Python package and bridge tools, plus 
 
 ## Play
 
-Choose **The-Cube-Infinite-7.0.0-nightly.5-Setup.exe** or extract **The-Cube-Infinite-Spring-7.0.0-nightly.5-Portable.zip** in full to a new folder. Run **The Cube Infinite.exe**. The downloads are unsigned and Windows may display an unknown-publisher warning. Checksums are in **SHA256SUMS.txt**. The installation is separate from 6.x.
+Choose **The-Cube-Infinite-7.0.0-nightly.6-Setup.exe** or extract **The-Cube-Infinite-Spring-7.0.0-nightly.6-Portable.zip** in full to a new folder. Run **The Cube Infinite.exe**. The downloads are unsigned and Windows may display an unknown-publisher warning. Checksums are in **SHA256SUMS.txt**. The installation is separate from 6.x.
 
 1. Select **Build mode**. Press **6** for a spring pad and place it below an orb. Add a ramp with **5**, then press **R** to rotate the next piece.
 2. Press **Space** to run CPE 3.0 at 120 physics steps per second. Drag and throw a cube. Press **G** for zero gravity, reverse gravity, then normal gravity.

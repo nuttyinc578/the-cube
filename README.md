@@ -1,8 +1,8 @@
-# The Cube Infinite · 7.0.0-nightly.5
+# The Cube Infinite · 7.0.0-nightly.6
 
-This is the **Spring Update** preview branch. [Download the Windows prerelease](https://github.com/nuttyinc578/the-cube/releases/tag/7.0.0-nightly.5) or read the [controls and release notes](infinite/NIGHTLY_7.0.0.md).
+This is the **Spring Update** preview branch. [Download the Windows prerelease](https://github.com/nuttyinc578/the-cube/releases/tag/7.0.0-nightly.6) or read the [controls and release notes](infinite/NIGHTLY_7.0.0.md).
 
-Enable **Settings → Infinite Mode** for endless hills, wheels, axles, strings and water physics. Use the separate **The Cube Infinite Studios** desktop app to build maps, themes, terrain and add-ons with a linked GitHub account. In **The Cube Infinite**, choose **Import project** on the main menu, press **Ctrl+O** or drop a Studio JSON file into the game. Project file import is exclusive to the game.
+Enable **Settings → Infinite Mode** for endless hills, wheels, axles, strings and water physics. Use the separate **The Cube Infinite Studios** desktop app to build maps, themes, terrain and add-ons with a linked GitHub account. In **The Cube Infinite**, choose **Import project** on the main menu, press **Ctrl+O** or drop a Studio JSON file into the game. Project file import is exclusive to the game. In **Studios → Add-ons → Script editor**, preview timed physics events with `spawn`, `wind`, `gravity` and `wait`. [Download Super Nova](https://nuttyinc578.github.io/the-cube/Super-Nova.json) and import it in the game to try the example.
 
 The [Spring sandbox](infinite/) combines C++17 with Python, Pygame, Pymunk and Ruby. Choose **Multiplayer → Host online**, copy the invitation and send it to one friend. They can paste it with Ctrl+V from a different network. For nearby workshops, use **Find LAN**. The CPE source folder and `cpe --shell` ship with both downloads.
 
@@ -16,7 +16,7 @@ python -m pip install --only-binary=:all: -r infinite/requirements-online.txt
 ./infinite/Build.ps1
 ```
 
-Add `-SkipInstaller` to build only the portable version. Downloads appear in `build/spring5-download` and rendered frames in `build/spring5-preview`. The release job also checks setup consent, refuses occupied directories, runs the installed build and tests uninstall.
+Add `-SkipInstaller` to build only the portable version. Downloads appear in `build/spring6-download` and rendered frames in `build/spring6-preview`. The release job also checks setup consent, refuses occupied directories, runs the installed build and tests uninstall.
 
 ### Inside the Spring Update
 
@@ -34,7 +34,7 @@ Add `-SkipInstaller` to build only the portable version. Downloads appear in `bu
 
 **[Download the stable Windows release](https://github.com/nuttyinc578/the-cube/releases/tag/6.4.3)** · [Release notes](RELEASE_NOTES_6.4.3.md) · [Website](https://nuttyinc578.github.io/the-cube/)
 
-**Spring preview** · [The Cube Infinite 7.0.0-nightly.5](https://github.com/nuttyinc578/the-cube/releases/tag/7.0.0-nightly.5) includes Infinite Mode, online co-op and the standalone Studios editor. [Browse the preview source and build instructions](https://github.com/nuttyinc578/the-cube/tree/7.0.0-nightly.5). Install this preview in its own folder.
+**Spring preview** · [The Cube Infinite 7.0.0-nightly.6](https://github.com/nuttyinc578/the-cube/releases/tag/7.0.0-nightly.6) includes Infinite Mode, online co-op and the standalone Studios editor. [Browse the preview source and build instructions](https://github.com/nuttyinc578/the-cube/tree/7.0.0-nightly.6). Install this preview in its own folder.
 
 Drop shapes into a snowy physics sandbox, throw them across the workshop, and tap **E** to trigger Snow Globe, Gift Shower or Sleigh Breeze. Play solo or with friends on a local network. The theme gallery remembers your choice across eight built-in themes.
 

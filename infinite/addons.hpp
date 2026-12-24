@@ -23,11 +23,80 @@ struct Item{
     cpe::Gem gem;
     json data;
 };
+struct Phase {
+    float duration=6,wind=0,gravity=1;
+    int count=0;
+};
+inline std::vector<Phase> compileScript(const std::string &source){
+    require(source.size()<=2048);
+    std::istringstream input(source);
+    std::vector<Phase> phases;
+    Phase phase;
+    int line=0,total=0;
+    float seconds=0;
+    bool pending=false;
+    auto fail=[&](std::string why){
+        throw std::runtime_error("Line "+std::to_string(line)+": "+why);
+    };
+    auto finish=[&](float duration){
+        seconds+=duration;
+        if(phases.size()>=16||seconds>30)fail("Use at most 16 stages and 30 seconds.");
+        phase.duration=duration;phases.push_back(phase);
+        phase.count=0;pending=false;
+    };
+    for(std::string text;std::getline(input,text);){
+        ++line;
+        for(unsigned char c:text)if(c!='\t'&&c!='\r'&&(c<32||c>126))fail("Use plain English characters.");
+        std::istringstream row(text.substr(0,text.find('#')));
+        row.imbue(std::locale::classic());
+        std::string verb,extra;float value;
+        if(!(row>>verb))continue;
+        if(!(row>>value)||!std::isfinite(value)||(row>>extra))fail("Expected a command and one number.");
+        if(verb=="wait"){
+            if(value<1||value>30)fail("Wait must be 1 to 30 seconds.");
+            finish(value);continue;
+        }
+        if(verb=="spawn"){
+            if(value<1||value>32||value!=std::floor(value)||total+value>32)fail("Spawn up to 32 whole parts per script.");
+            phase.count+=int(value);total+=int(value);
+        }else if(verb=="wind"){
+            if(std::abs(value)>2400)fail("Wind must be -2400 to 2400.");
+            phase.wind=value;
+        }else if(verb=="gravity"){
+            if(value< -2||value>3)fail("Gravity must be -2 to 3.");
+            phase.gravity=value;
+        }else fail("Unknown command. Try spawn, wind, gravity or wait.");
+        pending=true;
+    }
+    if(pending)finish(6);
+    if(phases.empty())fail("Add a command or clear the script to use a preset.");
+    return phases;
+}
+struct Playback {
+    std::vector<Phase> stages;
+    size_t next=0;
+    cpe::Gem gem;
+    void advance(cpe::World &world){
+        auto &p=stages.at(next++);
+        world.remaining=p.duration;world.wind=p.wind;world.scale=p.gravity;
+        for(int i=0;i<p.count;i++)world.add({cpe::Cube,world.state.camera+(i%10-4.5)*2.8,
+            2.f+(i/10)*3,0,0,0,0,i%6,gem});
+    }
+    void start(cpe::World &world,const std::vector<Phase>& list,cpe::Gem shape){
+        stages=list;next=0;gem=shape;advance(world);
+    }
+    void step(cpe::World &world){
+        bool running=world.remaining>0;
+        world.step();
+        if(running&&world.remaining==0&&next<stages.size())advance(world);
+    }
+};
 struct Event{
     std::string name;
     float duration=0,wind=0,gravity=1;
     int count=0;
     json data;
+    std::vector<Phase> stages;
 };
 struct Pack{
     std::string name;
@@ -56,6 +125,11 @@ struct Pack{
                     number(e,"gravity_scale",-2,3,1),integer(e,"spawn_count",0,32,0),{}};
                 v.data={{"name",v.name},{"duration",v.duration},{"wind",v.wind},
                         {"gravity_scale",v.gravity},{"spawn_count",v.count}};
+                if(e.contains("script")){
+                    auto source=e.at("script").get<std::string>();
+                    v.stages=compileScript(source);
+                    v.data["script"]=source;
+                }else v.stages.push_back({v.duration,v.wind,v.gravity,v.count});
                 pack.events.push_back(v);
             }
         }

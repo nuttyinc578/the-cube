@@ -4,6 +4,7 @@
 #include "addons.hpp"
 #include "hardware.hpp"
 #include "studios.hpp"
+#include "script_editor.hpp"
 #include <deque>
 #include <functional>
 #include <mmsystem.h>
@@ -18,7 +19,7 @@ enum Action { Skip=1, Start, Construct, Movie, Login, Info, Quit, Infinity, GoBa
               TogglePack, NextPack, NextItem, NextEvent, Reload, Folder, Jewel, Weather, Drive, Water,
               Create, ProjectName, PrevSlot, NextSlot, ReadProject, WriteProject, TryProject, ProjectFolder, West, East,
               ImportProject, NextType, BrowseProject, ApplyFile,
-              TabSelect=70, Adjust=80, Tool=100, ColorPick=200 };
+              TabSelect=70, Adjust=80, EditScript=90, RunScript, Tool=100, ColorPick=200 };
 struct Hit{
     Action action;
     float x,y,w,h;
@@ -350,15 +351,14 @@ struct Game {
         draft.sculpting=false;
         if(role==2&&paintDown)sendEdit(4);
         world.release();paintDown=panDown=false;prevCellX=-1e14;}
+    addons::Playback playback;
     void weather(){
         auto p=current();
         if(!p||event>=p->events.size())return;
         if(build||paused){message(L"Press Space to run first");return;}
         auto &v=p->events[event];
         if(world.remaining>0){message(L"An event is already running");return;}
-        snapshot();world.remaining=v.duration;world.wind=v.wind;world.scale=v.gravity;
-        for(int i=0;i<v.count;i++)world.add({cpe::Cube,world.state.camera+(i%10-4.5)*2.8,
-            2.f+(i/10)*3,0,0,0,0,i%6,shape()?*shape():cpe::Gem{}});
+        snapshot();playback.start(world,v.stages,shape()?*shape():cpe::Gem{});
         message(account::wide(v.name));
     }
     void sendEdit(int button);
@@ -618,6 +618,13 @@ struct Game {
     void tick(double dt){
         clock+=dt;github.update();
         if(editor&&page!=Account&&!linkedAccount())change(Account);
+        if(page==Studio&&draft.preview){
+            draft.elapsed+=std::min(dt,.08);
+            while(draft.elapsed>=1./120){
+                draft.playback.step(*draft.preview);draft.elapsed-=1./120;
+                if(draft.preview->remaining<=0){draft.preview.reset();break;}
+            }
+        }
         if(page==Intro&&clock-start>=11)finishIntro();
         if(page!=Play)return;
         if(role==2)return;
@@ -630,7 +637,7 @@ struct Game {
         if(build||paused)return;
         accum+=std::min(dt,.08);
         auto before=world.hits;
-        while(accum>=1./120){world.step();accum-=1./120;}
+        while(accum>=1./120){playback.step(world);accum-=1./120;}
         if(before!=world.hits)sound.play(825);
     }
     void render(Draw &d);
@@ -648,6 +655,24 @@ inline void Game::studioAction(Action a){
     if(a==GoBack){quit=true;return;}
     if(a==Login){change(Account);return;}
     auto &s=draft;
+    bool stop=s.preview&&a==RunScript;
+    s.preview.reset();
+    if(stop)return;
+    if(s.tab==Addons&&(a==EditScript||a==RunScript)){
+        if(a==EditScript){
+            if(sound.testing)return;
+            auto result=DialogBoxParamW(module(),MAKEINTRESOURCEW(201),GetActiveWindow(),scriptDialog,LPARAM(&s.part.script));
+            if(result==-1)message(L"Could not open the script editor");
+            if(result!=IDOK)return;
+        }
+        auto eventPack=s.part.pack("Preview");
+        s.preview=std::make_unique<cpe::World>();
+        s.preview->state.infinite=true;s.preview->state.camera=52;
+        s.preview->state.terrain=s.land;s.preview->state.theme=s.theme;
+        s.elapsed=0;
+        s.playback.start(*s.preview,eventPack.events.front().stages,s.part.gem());
+        return;
+    }
     if(a!=WriteProject)s.overwrite=false;
     s.typing=a==ProjectName;
     if(s.typing){s.replace=true;return;}
