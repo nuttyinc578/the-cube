@@ -1,0 +1,46 @@
+name: Check workshop transport between independent Windows runners
+on:
+  push:
+    branches: [codex/verify-internet-nightly-3]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  online:
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            side: host
+            other: guest
+          - os: windows-latest
+            side: guest
+            other: host
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Generate a fresh temporary test identity
+        run: |
+          python -m pip install --only-binary=:all: -r infinite/requirements-online.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python ci_probe.py create
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-${{ matrix.side }}
+          path: public.json
+          retention-days: 1
+      - name: Exchange public IDs and verify two-player transport
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for ($i=0; $i -lt 40; $i++) {
+            gh run download $env:GITHUB_RUN_ID --name public-${{ matrix.other }} --dir other
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds 3
+          }
+          if (!(Test-Path other/public.json)) { throw 'Peer did not join' }
+          $env:GH_TOKEN = $null
+          python ci_probe.py ${{ matrix.side }}
