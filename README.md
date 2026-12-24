@@ -30,7 +30,7 @@ Add `-SkipInstaller` to build only the portable version. Downloads appear in `bu
 
 **[Download the stable Windows release](https://github.com/nuttyinc578/the-cube/releases/tag/6.4.3)** · [Release notes](RELEASE_NOTES_6.4.3.md) · [Website](https://nuttyinc578.github.io/the-cube/)
 
-**Spring preview** · [The Cube Infinite 7.0.0-nightly.1](https://github.com/nuttyinc578/the-cube/releases/tag/7.0.0-nightly.1) brings Build mode, CPE 3.0, Infinite physics and the Catastrophic Rift to a new C++ sandbox. [Browse the preview source and build instructions](https://github.com/nuttyinc578/the-cube/tree/7.0.0-nightly.1). Install this single-player preview in its own folder.
+**Spring preview** · [The Cube Infinite 7.0.0-nightly.2](https://github.com/nuttyinc578/the-cube/releases/tag/7.0.0-nightly.2) brings back two-player LAN building, add-ons and settings, with reduced effects enabled by default. [Browse the preview source and build instructions](https://github.com/nuttyinc578/the-cube/tree/7.0.0-nightly.2). Install this preview in its own folder.
 
 Drop shapes into a snowy physics sandbox, throw them across the workshop, and tap **E** to trigger Snow Globe, Gift Shower or Sleigh Breeze. Play solo or with friends on a local network. The theme gallery remembers your choice across eight built-in themes.
 
