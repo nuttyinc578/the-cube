@@ -1,0 +1,70 @@
+name: Publish The Cube Infinite 7.0.0-nightly.2
+on:
+  push:
+    branches: [codex/publish-spring-700-nightly-2-c]
+permissions:
+  contents: read
+concurrency: release-infinite-700-nightly-2
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: b2a0a8d43d281ad60611d088621f45f885fd4e6a
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.15.2'
+      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f
+        with:
+          ruby-version: '3.3'
+      - name: Install the pinned Windows wheels
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements-nightly.txt
+      - name: Prepare Inno Setup on the disposable runner
+        run: choco install innosetup --no-progress --yes
+      - name: Build the game and loader, then test the installer and portable ZIP
+        shell: pwsh
+        run: ./infinite/Build.ps1 -TestInstall
+      - name: Save rendered game frames
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Infinite-Preview
+          path: build/spring2-preview/*
+          if-no-files-found: error
+          retention-days: 7
+      - name: Save verified Windows packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Infinite-Windows
+          path: build/spring2-download/*
+          if-no-files-found: error
+          retention-days: 7
+  prerelease:
+    needs: windows
+    if: github.repository == 'nuttyinc578/the-cube' && github.event.created
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: Infinite-Windows
+      - name: Verify the checksums and publish the tested nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sed 's/\r$//' SHA256SUMS.txt | sha256sum --check --strict
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/7.0.0-nightly.2" --silent; then
+            echo "Refusing to replace an existing release"
+            exit 1
+          fi
+          gh release create 7.0.0-nightly.2 --prerelease --latest=false --repo "$GITHUB_REPOSITORY" \
+            --target b2a0a8d43d281ad60611d088621f45f885fd4e6a \
+            --title 'The Cube Infinite 7.0.0-nightly.2 — Spring Update' \
+            --notes-file NIGHTLY_7.0.0.md \
+            The-Cube-Infinite-7.0.0-nightly.2-Setup.exe \
+            The-Cube-Infinite-Spring-7.0.0-nightly.2-Portable.zip SHA256SUMS.txt NIGHTLY_7.0.0.md
