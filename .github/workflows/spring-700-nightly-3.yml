@@ -1,0 +1,90 @@
+name: Publish The Cube Infinite 7.0.0-nightly.3
+on:
+  push:
+    branches: [codex/publish-spring-700-nightly-3]
+permissions:
+  contents: read
+concurrency: release-infinite-700-nightly-3
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 1e55921a92351e2a08694c4111c6fc6fada7cc0e
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.15.2'
+      - uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f
+        with:
+          ruby-version: '3.3'
+      - name: Install the pinned Windows wheels
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements-nightly.txt
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r infinite/requirements-online.txt
+      - name: Verify Christmas timer, home and website
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          python -m unittest test_christmas test_nightly
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/Validate-NightlySite.py
+      - name: Prepare Inno Setup on the disposable runner
+        run: choco install innosetup --no-progress --yes
+      - name: Build the game and loader, then test the installer and portable ZIP
+        shell: pwsh
+        run: ./infinite/Build.ps1 -TestInstall
+      - name: Build the separate Christmas countdown portable and test its executable
+        shell: pwsh
+        run: |
+          python tools/Build-Nightly.py --skip-tests --skip-installer --download-dir build/holiday-download
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $name = 'The-Cube-Beta-Christmas-6.4.3-Countdown-Portable.zip'
+          Copy-Item -LiteralPath build/holiday-download/The-Cube-Beta-Christmas-6.4.3-Portable.zip -Destination "build/spring3-download/$name"
+          Copy-Item -LiteralPath build/nightly-qa/home-christmas.png -Destination build/spring3-preview/
+          $hash = (Get-FileHash -LiteralPath "build/spring3-download/$name").Hash.ToLowerInvariant()
+          Add-Content -LiteralPath build/spring3-download/SHA256SUMS.txt -Value "$hash  $name" -Encoding ascii
+      - name: Save rendered game frames
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Infinite-Preview
+          path: build/spring3-preview/*
+          if-no-files-found: error
+          retention-days: 7
+      - name: Save verified Windows packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Infinite-Windows
+          path: build/spring3-download/*
+          if-no-files-found: error
+          retention-days: 7
+  prerelease:
+    needs: windows
+    if: github.repository == 'nuttyinc578/the-cube' && github.event.created
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: Infinite-Windows
+      - name: Verify the checksums and publish the tested nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sed 's/\r$//' SHA256SUMS.txt | sha256sum --check --strict
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/7.0.0-nightly.3" --silent; then
+            echo "Refusing to replace an existing release"
+            exit 1
+          fi
+          gh release create 7.0.0-nightly.3 --prerelease --latest=false --repo "$GITHUB_REPOSITORY" \
+            --target 1e55921a92351e2a08694c4111c6fc6fada7cc0e \
+            --title 'The Cube Infinite 7.0.0-nightly.3 — Spring Update' \
+            --notes-file NIGHTLY_7.0.0.md \
+            The-Cube-Infinite-7.0.0-nightly.3-Setup.exe \
+            The-Cube-Infinite-Spring-7.0.0-nightly.3-Portable.zip \
+            The-Cube-Beta-Christmas-6.4.3-Countdown-Portable.zip SHA256SUMS.txt NIGHTLY_7.0.0.md
