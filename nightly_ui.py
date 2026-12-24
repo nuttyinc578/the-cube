@@ -106,11 +106,9 @@ def render_home(app, ticks=0):
     text(app, 'Signed in as @' + login if login else 'Guest play ready. Find the Sky Gate key in Security ???.', (292, 130), SECONDARY)
     if app.settings.get('special_player_unlocked') is True:
         text(app, '✦  SPECIAL PLAYER', (896, 48), a, app.tiny)
-    panel(app, pygame.Rect(283, 179, 793, 238), color=(32, 31, 47))
-    text(app, 'CHRISTMAS / FLUENT EXPERIENCE', (311, 204), a)
-    text(app, 'Shake up a snow globe.', (310, 241), font=app.large)
-    text(app, 'Grab, throw and build with CPE + IPE particles.', (313, 302), SECONDARY)
-    cube(app, (960, 290), 57, ticks)
+    from christmas_update import render_event
+    render_event(app, ticks)
+    cube(app, (945, 263), 53, ticks)
     controls += [FluentButton((311, 348, 229, 46), 'Play solo  →', a, primary=True),
                  FluentButton((556, 348, 226, 46), 'Multiplayer', a),
                  FluentButton((799, 348, 240, 46), 'Cube Beta PLUS ↗', a)]

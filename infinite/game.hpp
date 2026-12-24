@@ -11,7 +11,7 @@ using cpe::Kind;
 enum Page { Intro, Home, Play, Pause, Help, Account, Clear, Load, Custom, Settings, Packs, Lobby };
 enum Action { Skip=1, Start, Construct, Movie, Login, Info, Quit, Infinity, GoBack, Connect, Cancel,
               Remember, Open, SignOut, Switch, VerifyAgain, Continue, Menu, Restart, Save, Restore, Mute,
-              Mode, Run, Undo, Redo, Center, Gravity, Confirm, EditConfig, Vault, Options, Mods, Multi, Host, Join, Leave, Display, Calm, Limit,
+              Mode, Run, Undo, Redo, Center, Gravity, Confirm, EditConfig, Vault, Options, Mods, Multi, Host, Join, Leave, NetHost, CopyInvite, FindRoom, Display, Calm, Limit,
               TogglePack, NextPack, NextItem, NextEvent, Reload, Folder, Jewel, Weather, Tool=100, ColorPick=200 };
 struct Hit{
     Action action;
@@ -65,7 +65,7 @@ struct Game {
     addons::Pack shared;
     size_t pack=0,item=0,event=0;
     int role=0,request=0;
-    bool waiting=false,peerHere=false;
+    bool waiting=false,peerHere=false,online=false;
     float peerX=0,peerY=0;
     std::string code,status,output;
     json pending=json::array();
@@ -254,6 +254,9 @@ struct Game {
         switch(a){
         case Multi:back=page;code.clear();status.clear();change(Lobby);break;
         case Host:case Join:if(!waiting)request=a==Host?1:2;break;
+        case NetHost:if(!waiting)request=4;break;
+        case CopyInvite:if(waiting&&!code.empty())request=5;break;
+        case FindRoom:if(!waiting)request=6;break;
         case Leave:request=3;break;
         case Options:back=page;change(Settings);break;
         case Mods:back=page;change(Packs);break;
@@ -335,6 +338,7 @@ struct Game {
     void key(int k,bool ctrl=false){
         if(page==Intro){if(k==VK_ESCAPE||k==VK_RETURN||k==VK_SPACE)act(Skip);return;}
         if(k==VK_F11){act(Display);return;}
+        if(page==Lobby&&ctrl&&k=='C'){act(CopyInvite);return;}
         if(page==Lobby&&k==VK_RETURN){act(Join);return;}
         if(k=='M'){act(Mute);return;}
         if(k==VK_ESCAPE){

@@ -11,8 +11,9 @@ os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
 import pygame as pg
 from physics import InfiniteCPE
 from room import Room
+from online import INVITE
 
-VERSION = "7.0.0-nightly.2"
+VERSION = "7.0.0-nightly.3"
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1] / "build"))
 dll = ct.CDLL(str(ROOT / "infinite_native.dll"))
 engine = InfiniteCPE()
@@ -24,7 +25,7 @@ for name, result, args in (
     ("draw_game", Int, [Ptr, ct.c_double, Ptr]),
     ("input_game", Int, [Ptr, Int, Int, Float, Float]),
     ("room_code", ct.c_char_p, [Ptr]), ("room_update", Int, [Ptr, Int, ct.c_char_p]),
-    ("room_send", ct.c_char_p, [Ptr]),
+    ("room_send", ct.c_char_p, [Ptr]), ("world_view", ct.c_char_p, [Ptr]),
 ):
     fn = getattr(dll, name)
     fn.restype, fn.argtypes = result, args
@@ -41,7 +42,10 @@ class Game:
         self.network = Room(self)
 
     def close(self):
+        worker = self.network.online
         self.network.close()
+        if worker:
+            worker.thread.join(4)
         dll.destroy_game(self.handle)
 
     def flags(self):
@@ -123,14 +127,14 @@ def handle(game, display, ev):
         if ev.type == pg.KEYDOWN and game.flags() & 8:
             code = game.code()
             if ev.key == pg.K_BACKSPACE:
-                game.room(0, code[:-1].encode())
+                game.room(0, b"" if code.startswith("C3-") else code[:-1].encode())
                 return True
             if ev.key == pg.K_v and ev.mod & pg.KMOD_CTRL:
                 try:
                     value = pg.scrap.get_text().strip()
                 except pg.error:
                     value = ""
-                if 0 < len(value) <= 32 and all(c in "0123456789.:" for c in value):
+                if INVITE.fullmatch(value) or (0 < len(value) <= 32 and all(c in "0123456789.:" for c in value)):
                     game.room(0, value.encode())
                 return True
             if ev.unicode and ev.unicode in "0123456789.:" and len(code) < 32:
@@ -169,7 +173,66 @@ def run():
         pg.quit()
 
 
-def test(folder):
+def online_test(host, guest, folder, public=False):
+    """Use real endpoints and two game states. The default test needs no internet."""
+    import socket
+    from room import PREFIX, ANNOUNCE
+    from online import decode, unpack
+    import zlib
+
+    def wait_for(condition, seconds=12):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            host.network.tick()
+            guest.network.tick()
+            if condition():
+                return
+            time.sleep(.006)
+        raise AssertionError("Room timed out")
+
+    for game in host, guest:
+        game.input(0, ord("P"))
+        game.draw(.01)
+    guest.network.find_lan()
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as local:
+        local.sendto(b"not a game", ("127.0.0.1", ANNOUNCE))
+        local.sendto(PREFIX + b"48235", ("127.0.0.1", ANNOUNCE))
+    wait_for(lambda: guest.code() == "127.0.0.1:48235:")
+    guest.room(0)
+    host.network.internet(1, loopback=not public)
+    wait_for(lambda: host.code().startswith("C3-"), 40)
+    invite = host.code()
+    assert len(decode(invite)[0]) == 32
+    try:
+        unpack(zlib.compress(b"z" * 8192), 4096)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Invalid frame accepted")
+    guest.room(0, invite.encode())
+    if public:
+        guest.network.join(invite)
+    else:
+        guest.network.internet(2, invite, loopback=host.network.online.address)
+    wait_for(lambda: host.network.connected and guest.network.connected, 65)
+    before = len(json.loads(host.send())["world"]["pieces"])
+    host.input(2, 0, 360, 340)
+    host.input(4)
+    guest.input(2, 0, 840, 340)
+    guest.input(4)
+    wait_for(lambda: len(json.loads(host.send())["world"]["pieces"]) == before + 2)
+    host.input(0, ord("D"))
+    host.draw(.08)
+    host.input(5)
+    expected = json.loads(host.send())["world"]
+    wait_for(lambda: json.loads(dll.world_view(guest.handle)) == expected)
+    assert expected["camera"] > 16
+    pg.image.save(guest.draw(.016), str(folder / "online.png"))
+    guest.network.close()
+    wait_for(lambda: not host.network.connected)
+
+
+def test(folder, public=False):
     os.environ["SDL_VIDEODRIVER"] = "dummy"
     folder = folder.resolve()
     if folder.exists():
@@ -242,11 +305,13 @@ def test(folder):
             guest.network.close()
             pump()
             assert not host.network.connected
+            online_test(host, guest, folder, public)
         finally:
             host.close()
             guest.close()
             pg.quit()
         with report.open("a") as f:
+            f.write("PASS Online co-op, shared camera, two edits, LAN discovery and leave\n")
             f.write("PASS Pygame presentation, resizing, LAN pair, edits, run, rejection and disconnect\n")
         return 0
     except Exception:
@@ -260,8 +325,8 @@ if __name__ == "__main__":
     if not dll.startup(engine.callback, ct.sizeof(Body)):
         raise SystemExit(1)
     try:
-        if len(sys.argv) == 3 and sys.argv[1] == "--self-test":
-            raise SystemExit(test(Path(sys.argv[2])))
+        if len(sys.argv) == 3 and sys.argv[1] in ("--self-test", "--online-test"):
+            raise SystemExit(test(Path(sys.argv[2]), sys.argv[1] == "--online-test"))
         run()
     finally:
         dll.shutdown_game()

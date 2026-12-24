@@ -69,10 +69,10 @@ void Game::home(Draw &d,float t){
     if(!calm)d.petals(t);
     d.logo(61,51,18);
     d.label(L"THE CUBE BETA",94,32,18,ink,true);
-    d.label(L"7.0.0-nightly.2",94,55,14,teal);
+    d.label(L"7.0.0-nightly.3",94,55,14,teal);
     button(d,Login,1004,29,235,45,github.user.empty()?L"GitHub account":L"@"+account::wide(github.user.substr(0,18)),paper,ink,16);
     d.box(79,138,201,33,16,teal);
-    d.label(L"SPRING UPDATE    /    02",180,145,14,paper,true,1);
+    d.label(L"SPRING UPDATE    /    03",180,145,14,paper,true,1);
     d.label(L"THE CUBE",72,174,75,ink,true,0,255,true);
     d.label(L"INFINITE",68,242,112,ink,true,0,255,true);
     d.label(L"Bloomfield Valley",81,396,25,teal);
@@ -164,7 +164,7 @@ void Game::sandbox(Draw &d,float t){
     button(d,Info,1115,23,138,38,L"Controls   H",0x284959,paper,15);
     const wchar_t *districts[]={L"Bloomfield Valley",L"Apricot Ridge",L"Violet Basin"};
     d.box(26,86,256,59,12,paper,226);
-    d.label(role==1?L"LAN   /   Hosting":role==2?L"LAN   /   Guest":districts[biome],42,93,17);
+    d.label(role?(wstring(online?L"Online":L"LAN")+(role==1?L"   /   Hosting":L"   /   Guest")):wstring(districts[biome]),42,93,17);
     d.label((s.infinite?L"X "+to_wstring((long long)std::round(s.camera-16))+L" m":L"CPE 3.0")+L"    /    "+to_wstring(s.pieces.size())+L" parts",42,118,14,teal);
     if(s.infinite&&!build&&!paused)
         button(d,Vault,522,91,236,43,world.vortex>0?L"Rift active":L"Crystal vortex    V",world.vortex>0?green:deep,world.vortex>0?ink:paper,16);
@@ -219,14 +219,20 @@ void Game::panel(Draw &d){
         button(d,Reload,646,483,305,49,L"Reload packs");
         exit();
     }else if(page==Lobby){
-        d.label(L"Two players on the same private network",328,200,23);
-        d.label(L"The host shares this workshop and controls travel, time and saves.",328,243,17,teal,false);
-        if(!waiting)action(Host,284,L"Host an Infinite workshop",green);
-        d.label(waiting?L"Room code":L"Enter the host's room code    /    Ctrl+V to paste",330,357,17,teal);
-        d.box(329,387,622,54,12,0xdfeee5);
-        d.label(code.empty()?L"Address : port : PIN":account::wide(code),640,398,21,ink,true,1);
-        if(!waiting)action(Join,457,L"Join workshop    /    Enter");
-        d.label(account::wide(status),640,519,16,teal,false,1);
+        d.label(L"Build together in Infinite physics",328,196,24);
+        d.label(L"Online uses Iroh test relays. LAN hosts announce nearby rooms.",328,235,16,teal,false);
+        if(!waiting){
+            button(d,NetHost,329,275,221,51,L"Host online",green,ink,18);
+            button(d,Host,562,275,188,51,L"Host LAN");
+            button(d,FindRoom,762,275,189,51,L"Find LAN",0xdfeee5,ink);
+        }
+        d.label(waiting?L"Private invitation":L"Paste an online invite or type a LAN code    /    Ctrl+V",330,349,17,teal);
+        d.box(329,381,622,54,12,0xdfeee5);
+        auto shortCode=code.size()>32?code.substr(0,14)+" ... "+code.substr(code.size()-10):code;
+        d.label(code.empty()?(waiting?L"Connecting...":L"Invite or address : port : PIN"):account::wide(shortCode),640,393,20,ink,true,1);
+        if(!waiting)action(Join,450,L"Join workshop    /    Enter");
+        else if(!code.empty())action(CopyInvite,450,L"Copy invitation    /    Ctrl+C",green);
+        d.label(account::wide(status),640,514,16,teal,false,1);
         if(waiting)action(Leave,552,L"Cancel    Esc");else exit();
     }else if(page==Help){
         row(196,L"Click    /    Drag",L"Drop a part or throw an existing one");

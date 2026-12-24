@@ -24,6 +24,27 @@ from test_nightly import render_app
 from christmas_update import fast_warning, toggle_fast, christmas_background, christmas_icon
 
 
+class CountdownTests(unittest.TestCase):
+    def test_eastern_deadline_and_rollover(self):
+        from datetime import datetime, timedelta, timezone
+        from christmas_update import christmas_countdown
+        at = datetime(2026, 12, 26, 16, tzinfo=timezone(timedelta(hours=-5)))
+        self.assertEqual(christmas_countdown(at-timedelta(days=2, hours=4, seconds=61)), (2, 4, 1, 1))
+        self.assertEqual(christmas_countdown(at-timedelta(microseconds=1)), (0, 0, 0, 1))
+        for instant in (at, at.astimezone(timezone.utc), at+timedelta(days=1)):
+            self.assertEqual(christmas_countdown(instant), (0, 0, 0, 0))
+
+    def test_event_render_changes_at_zero(self):
+        from datetime import timedelta
+        from christmas_update import EVENT_START, render_event
+        app = render_app()
+        self.addCleanup(pygame.quit)
+        render_event(app, 0, EVENT_START-timedelta(seconds=1))
+        before = pygame.image.tobytes(app.screen, 'RGB')
+        render_event(app, 0, EVENT_START)
+        self.assertNotEqual(before, pygame.image.tobytes(app.screen, 'RGB'))
+
+
 class ProtectedCacheTests(unittest.TestCase):
     def test_snapshot_owns_nested_data_and_roundtrips(self):
         original = {'bodies': [{'id': 1, 'x': 20.0}], 'particles': []}

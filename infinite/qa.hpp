@@ -122,7 +122,7 @@ inline int qa(const fs::path &dir){
             game.loader.configure(false);check(!game.loader.custom&&game.loader.cfg.spring==17,"Lock");
             report<<"CPELoader 3.0 verified and profile round trip passed\n";
         }
-        report<<"PASS 7.0.0-nightly.2\n";return 0;
+        report<<"PASS 7.0.0-nightly.3\n";return 0;
     }catch(const std::exception &e){report<<"FAIL "<<e.what()<<'\n';return 1;}
 }
 }

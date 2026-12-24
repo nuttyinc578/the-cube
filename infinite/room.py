@@ -1,4 +1,6 @@
-"""Two-player, host-authoritative workshops for a trusted IPv4 LAN."""
+"""Two-player, host-authoritative workshops over the internet or a trusted LAN."""
+from online import Online
+import pygame as pg
 import ipaddress
 import secrets
 import select
@@ -6,6 +8,8 @@ import socket
 import time
 
 
+ANNOUNCE = 47633
+PREFIX = b"CUBE-INFINITE-3 "
 NETWORKS = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8")))
 
 
@@ -30,9 +34,13 @@ class Room:
         self.connected = self.joining = False
         self.outgoing = self.buffer = b""
         self.next_send = 0
+        self.online = self.beacon = self.scanner = None
+        self.announce_at = self.stop_at = 0
 
     def close(self, message=""):
-        for sock in (self.peer, self.listener):
+        if self.online:
+            self.online.stop()
+        for sock in (self.peer, self.listener, self.beacon, self.scanner):
             if sock:
                 sock.close()
         if self.connected or not message:
@@ -54,9 +62,58 @@ class Room:
         self.game.room(4, b"Waiting for a guest. Share this code privately." if address != "127.0.0.1"
                        else b"Local play only. No private LAN address found.")
         self.side = 1
+        if not address.startswith("127."):
+            try:
+                self.beacon = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                self.beacon.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+                self.beacon.bind((address, 0))
+                self.beacon.setblocking(False)
+            except OSError:
+                self.disable_beacon()
         return code
 
+    def disable_beacon(self):
+        if self.beacon:
+            self.beacon.close()
+            self.beacon = None
+
+    def find_lan(self):
+        # Only listen for Cube room announcements. No probes or PIN broadcasts.
+        self.scanner = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.scanner.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.scanner.bind(("", ANNOUNCE))
+        self.scanner.setblocking(False)
+        self.stop_at = time.monotonic() + 5
+        self.game.room(0)
+        self.game.room(4, b"Listening for nearby Cube workshops...")
+
+    def discover(self):
+        try:
+            msg, (source, _) = self.scanner.recvfrom(100)
+        except BlockingIOError:
+            msg, source = b"", ""
+        port = msg[len(PREFIX):]
+        if msg.startswith(PREFIX) and port.isdigit() and 1024 <= int(port) <= 65535 and local(source):
+            self.game.room(0, f"{source}:{int(port)}:".encode())
+            self.game.room(5, b"Room found. Type the six-digit PIN from the host.")
+        elif time.monotonic() >= self.stop_at:
+            self.game.room(5, b"No room found. Enter the full LAN code instead.")
+        else:
+            return
+        self.scanner.close()
+        self.scanner = None
+
+    def internet(self, side, code="", *, loopback=False):
+        self.side = side
+        self.online = Online(side, code, loopback=loopback)
+        if side == 1:
+            self.game.room(0)
+        self.game.room(4, b"Opening an online room..." if side == 1 else b"Joining online workshop...")
+
     def join(self, code):
+        if code.startswith("C3-"):
+            self.internet(2, code)
+            return
         ip, port, pin = code.split(":")
         if not local(ip) or not 1024 <= int(port) <= 65535 or not pin.isdigit() or len(pin) != 6:
             raise ValueError("Invalid room")
@@ -82,6 +139,7 @@ class Room:
                 raise ValueError("Wrong code or version")
             if self.side == 1:
                 self.outgoing = b"CPE7.2 OK\n"
+                self.disable_beacon()
                 self.listener.close()
                 self.listener = None
             self.game.room(self.side)
@@ -100,15 +158,39 @@ class Room:
                 self.host()
             elif request == 2:
                 self.join(self.game.code())
-            self.pump()
+            elif request == 4:
+                self.internet(1)
+            elif request == 5:
+                try:
+                    pg.scrap.put_text(self.game.code())
+                    self.game.room(4, b"Copied. Send the code privately to one friend.")
+                except pg.error:
+                    self.game.room(4, b"Clipboard unavailable. Try copying again.")
+            elif request == 6:
+                self.find_lan()
+            if self.online:
+                self.online.poll(self.game)
+                self.connected = self.online.connected
+            elif self.scanner:
+                self.discover()
+            else:
+                self.pump()
         except (ValueError, OSError, OverflowError):
             if self.listener and self.peer and not self.connected:
                 self.peer.close()
                 self.peer = None
             else:
-                self.close("Could not connect. Check the code, network and game version.")
+                self.close("Check the invite and internet connection, then retry." if self.online
+                           else "Could not connect. Check the code and network.")
 
     def pump(self):
+        if self.beacon and time.monotonic() >= self.announce_at:
+            self.announce_at = time.monotonic() + 1
+            try:
+                self.beacon.sendto(PREFIX + str(self.listener.getsockname()[1]).encode(),
+                                   ("255.255.255.255", ANNOUNCE))
+            except OSError:
+                self.disable_beacon()
         if self.listener and not self.peer:
             try:
                 self.peer, (ip, _) = self.listener.accept()

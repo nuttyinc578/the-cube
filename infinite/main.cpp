@@ -55,8 +55,8 @@ API int room_update(Game *g,int action,const char *data){
         g->request=0;
         switch(action){
         case 0:g->code=data;break;
-        case 1:case 2:g->connect(action);break;
-        case 3:g->disconnect();break;
+        case 1:case 2:g->online=g->code.rfind("C3-",0)==0;g->connect(action);g->code.clear();break;
+        case 3:g->code.clear();g->disconnect();break;
         case 4:g->waiting=true;g->status=data;break;
         case 5:g->waiting=false;g->status=data;break;
         case 6:g->receive(data);break;
@@ -66,4 +66,7 @@ API int room_update(Game *g,int action,const char *data){
 }
 API const char *room_send(Game *g){
     try{g->output=g->transmit();return g->output.c_str();}catch(...){return nullptr;}
+}
+API const char *world_view(Game *g){
+    try{g->output=g->world.state.dump(true).dump();return g->output.c_str();}catch(...){return nullptr;}
 }

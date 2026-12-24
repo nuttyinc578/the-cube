@@ -13,7 +13,7 @@ theme_datas = [(str(p), str(p.parent)) for p in Path('themes').rglob('*')
 a = Analysis(['the_cube_beta_summer.py'], pathex=['addons'], binaries=[],
     datas=[('icon.ico', '.'), ('normal_icon.ico', '.'), ('halloween_cube_icon.png', '.'),
         ('error_update_logo.png', '.'), ('LICENCE.txt', '.'), ('click.mp3', '.'),
-        ('fall_music.mp3', '.'), ('THIRD_PARTY_NOTICES.txt', '.'), ('nightly-config.json', '.'),
+        *([('fall_music.mp3', '.')] if Path('fall_music.mp3').is_file() else []), ('THIRD_PARTY_NOTICES.txt', '.'), ('nightly-config.json', '.'),
         ('repair_payload', 'repair_payload'), ('cpe-backend.json', '.'),
         ('archive_assets', 'archive_assets'),
         ('cpeloader.py', '.'), ('cpeloader_core_runtime.js', '.'), ('cpeloader_core.rb', '.'),

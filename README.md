@@ -1,8 +1,8 @@
-# The Cube Infinite · 7.0.0-nightly.2
+# The Cube Infinite · 7.0.0-nightly.3
 
-This is the **Spring Update** preview branch. [Download the Windows prerelease](https://github.com/nuttyinc578/the-cube/releases/tag/7.0.0-nightly.2) or read the [controls and release notes](infinite/NIGHTLY_7.0.0.md).
+This is the **Spring Update** preview branch. [Download the Windows prerelease](https://github.com/nuttyinc578/the-cube/releases/tag/7.0.0-nightly.3) or read the [controls and release notes](infinite/NIGHTLY_7.0.0.md).
 
-The [Spring sandbox](infinite/) combines C++17 with Python, Pygame, Pymunk and Ruby. Host an Infinite workshop with a friend on your LAN, try the three bundled add-ons or change the display and effects under Settings.
+The [Spring sandbox](infinite/) combines C++17 with Python, Pygame, Pymunk and Ruby. Choose **Multiplayer → Host online**, copy the invitation and send it to one friend. They can paste it with Ctrl+V from a different network. For nearby workshops, use **Find LAN**. The CPE source folder and `cpe --shell` ship with both downloads.
 
 ### Build the preview
 
@@ -10,14 +10,15 @@ Use PowerShell 7 on Windows x64 from a clean checkout. Activate a dedicated Pyth
 
 ```powershell
 python -m pip install --only-binary=:all: -r requirements-nightly.txt
+python -m pip install --only-binary=:all: -r infinite/requirements-online.txt
 ./infinite/Build.ps1
 ```
 
-Add `-SkipInstaller` to build only the portable version. Downloads appear in `build/spring2-download` and rendered frames in `build/spring2-preview`. The release job also checks setup consent, refuses occupied directories, runs the installed build and tests uninstall.
+Add `-SkipInstaller` to build only the portable version. Downloads appear in `build/spring3-download` and rendered frames in `build/spring3-preview`. The release job also checks setup consent, refuses occupied directories, runs the installed build and tests uninstall.
 
 ### Inside the Spring Update
 
-- [app.py](infinite/app.py) handles Pygame input and presents a complete frame at a time. [room.py](infinite/room.py) connects two players over a local network.
+- [app.py](infinite/app.py) handles Pygame input and presents a complete frame at a time. [room.py](infinite/room.py) connects two players on a LAN or through [Iroh online rooms](infinite/online.py).
 - [world.hpp](infinite/world.hpp) and [physics.py](infinite/physics.py) run CPE 3.0 at 120 Hz. C++ streams active parts and applies forces. Pymunk resolves contacts.
 - [spring.rb](infinite/spring.rb) compiles Crystal Orchard shapes and weather for the [add-on loader](infinite/addons.hpp). Players can use the generated pack without installing Ruby.
 - [game.hpp](infinite/game.hpp) handles editing, saved workshops, controls and sound. [art.hpp](infinite/art.hpp) and [screens.hpp](infinite/screens.hpp) draw the spring world and animated prologue.
@@ -30,7 +31,9 @@ Add `-SkipInstaller` to build only the portable version. Downloads appear in `bu
 
 **[Download the stable Windows release](https://github.com/nuttyinc578/the-cube/releases/tag/6.4.3)** · [Release notes](RELEASE_NOTES_6.4.3.md) · [Website](https://nuttyinc578.github.io/the-cube/)
 
-**Spring preview** · [The Cube Infinite 7.0.0-nightly.2](https://github.com/nuttyinc578/the-cube/releases/tag/7.0.0-nightly.2) brings back two-player LAN building, add-ons and settings, with reduced effects enabled by default. [Browse the preview source and build instructions](https://github.com/nuttyinc578/the-cube/tree/7.0.0-nightly.2). Install this preview in its own folder.
+**Spring preview** · [The Cube Infinite 7.0.0-nightly.3](https://github.com/nuttyinc578/the-cube/releases/tag/7.0.0-nightly.3) adds online invitations, local room discovery and an interactive CPE shell. [Browse the preview source and build instructions](https://github.com/nuttyinc578/the-cube/tree/7.0.0-nightly.3). Install this preview in its own folder.
+
+**[Christmas countdown companion](https://github.com/nuttyinc578/the-cube/releases/download/7.0.0-nightly.3/The-Cube-Beta-Christmas-6.4.3-Countdown-Portable.zip)** · Extract separately to see the December 26, 2026 event at 4 PM Eastern. The timer works offline. This build omits optional fallback music.
 
 Drop shapes into a snowy physics sandbox, throw them across the workshop, and tap **E** to trigger Snow Globe, Gift Shower or Sleigh Breeze. Play solo or with friends on a local network. The theme gallery remembers your choice across eight built-in themes.
 
@@ -87,7 +90,6 @@ Use Python 3.15.2 or 3.15.3 in a dedicated virtual environment. Ruby is needed f
 
 ```powershell
 python -m pip install --only-binary=:all: -r requirements-nightly.txt
-.\tools\Get-FallMusic.ps1
 python the_cube_beta_summer.py
 ```
 

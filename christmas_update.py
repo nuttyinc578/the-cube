@@ -1,12 +1,51 @@
 """Christmas visuals and session-only CPE performance controls."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import math
 import pygame
 
 from cube_core import WIDTH, HEIGHT, FPS, THEMES, bundle_path
 from cpe.performance import fast_enabled, set_fast_mode
 from fluent_ui import FluentButton, accent, background, buttons, confirmation, panel, paragraph, text
+
+
+# December 26, 2026 at 4 PM Eastern (UTC-5). Every workshop shares one instant.
+EVENT_START = datetime(2026, 12, 26, 21, tzinfo=timezone.utc)
+
+
+def christmas_countdown(now=None):
+    now = now or datetime.now(timezone.utc)
+    if now.utcoffset() is None:
+        raise ValueError('An aware time is required')
+    remaining = max(0, math.ceil((EVENT_START - now).total_seconds()))
+    days, rest = divmod(remaining, 86400)
+    hours, rest = divmod(rest, 3600)
+    minutes, seconds = divmod(rest, 60)
+    return days, hours, minutes, seconds
+
+
+def render_event(app, ticks, now=None):
+    values = christmas_countdown(now)
+    mint, cream = (133, 241, 201), (242, 249, 255)
+    panel(app, pygame.Rect(283, 179, 793, 238), color=(22, 43, 57))
+    text(app, 'CHRISTMAS LIVE EVENT', (312, 200), mint, app.small)
+    text(app, 'DEC 26, 2026    /    4 PM EASTERN', (312, 225), cream, app.tiny)
+    if any(values):
+        for index, (value, unit) in enumerate(zip(values, ('DAYS', 'HOURS', 'MINUTES', 'SECONDS'))):
+            x = 312 + 126 * index
+            pygame.draw.rect(app.screen, (33, 63, 80), (x, 252, 115, 80), border_radius=12)
+            image = app.large.render(f'{value:02d}', True, cream)
+            app.screen.blit(image, image.get_rect(center=(x + 57, 280)))
+            caption = app.tiny.render(unit, True, mint)
+            app.screen.blit(caption, caption.get_rect(center=(x + 57, 316)))
+    else:
+        text(app, 'Happy holidays!', (310, 248), cream, app.large)
+        text(app, 'The countdown is complete. Enjoy the snow!', (313, 308), mint, app.small)
+        for i in range(24):
+            x = 790 + (i * 59) % 253
+            y = 195 + (i * 43 + ticks * (8 + i % 9)) % 135
+            pygame.draw.circle(app.screen, cream if i % 2 else mint, (x, int(y)), 2 + i % 3)
 
 
 def snow(surface, ticks, count=55):
